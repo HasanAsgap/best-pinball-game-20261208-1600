@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2300e5ff'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ff2ea6'/%3E%3C/svg%3E">
+<title>NEON HARBOR — Dermaga Neon</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: #05071a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100vh;
+    font-family: monospace, sans-serif;
+    color: #eaf6ff;
+  }
+  h1 {
+    margin: 10px 0 2px;
+    font-size: 20px;
+    letter-spacing: 4px;
+    color: #00e5ff;
+    text-shadow: 0 0 12px #00e5ff;
+  }
+  .sub {
+    margin: 0 0 8px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #ff2ea6;
+  }
+  canvas {
+    background: #070a1e;
+    border: 2px solid #00e5ff;
+    border-radius: 8px;
+    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+    cursor: pointer;
+  }
+  .help {
+    margin: 8px 0 16px;
+    font-size: 12px;
+    color: #7fa8c9;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .help b { color: #eaf6ff; }
+</style>
+</head>
+<body>
+  <h1>NEON HARBOR</h1>
+  <div class="sub">— DERMAGA NEON —</div>
+  <canvas id="game" width="480" height="800"></canvas>
+  <div class="help">
+    <b>Z</b> / <b>←</b> flipper kiri &nbsp;·&nbsp; <b>/</b> / <b>→</b> flipper kanan &nbsp;·&nbsp;
+    <b>SPASI</b> tahan = isi daya, lepas = luncurkan<br>
+    Klik kiri / kanan layar = flipper &nbsp;·&nbsp; Ramp + kontainer menaikkan multiplier x2 → x3 → x5
+  </div>
+  <script src="src/config.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/table.js"></script>
+  <script src="src/flippers.js"></script>
+  <script src="src/scoring.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
