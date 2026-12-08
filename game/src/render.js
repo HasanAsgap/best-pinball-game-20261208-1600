@@ -1,416 +1,366 @@
 // NEON HARBOR — render.js
-// Menggambar meja, bola, flipper, lampu, dan HUD. Semua art digambar di kode
-// (canvas 2D, tanpa gambar dari luar). Tema neon dermaga: cyan, magenta,
-// oranye, mercusuar kuning di kiri, jangkar di bumper tengah.
-var NH = window.NH || (window.NH = {});
+// Menggambar meja, bola, flipper, lampu, HUD, dan layar menu/game over.
+// Satu entry point: drawScene(ctx, G). Semua koordinat dari CFG/TABLE.
+function rr(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
 
-NH.Render = (function () {
-  var C = NH.CONFIG;
-  var COL = C.COLORS;
+function glowCircle(ctx, x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.2);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
 
-  function glow(ctx, color, blur) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = blur;
+function drawBackground(ctx) {
+  const g = ctx.createLinearGradient(0, 0, 0, CFG.H);
+  g.addColorStop(0, CFG.COL.bg2);
+  g.addColorStop(0.6, CFG.COL.bg);
+  g.addColorStop(1, '#0a0618');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, CFG.W, CFG.H);
+  // Siluet dermaga: kontainer & mercusuar jauh (samar).
+  ctx.fillStyle = 'rgba(36,54,94,0.55)';
+  ctx.fillRect(30, 60, 60, 26);
+  ctx.fillRect(100, 52, 44, 34);
+  ctx.fillRect(360, 58, 70, 28);
+  ctx.fillStyle = 'rgba(0,240,255,0.10)';
+  ctx.fillRect(0, 700, CFG.W, 4);
+  // Bintang.
+  ctx.fillStyle = 'rgba(234,246,255,0.5)';
+  for (let i = 0; i < 24; i++) {
+    const sx = (i * 97) % CFG.W, sy = (i * 53) % 90 + 8;
+    ctx.fillRect(sx, sy, 2, 2);
   }
+}
 
-  function noGlow(ctx) { ctx.shadowBlur = 0; }
-
-  function drawBackground(ctx) {
-    ctx.fillStyle = COL.bg;
-    ctx.fillRect(0, 0, C.WIDTH, C.HEIGHT);
-    // Air dermaga: garis horizontal samar.
-    ctx.strokeStyle = 'rgba(0,229,255,0.07)';
-    ctx.lineWidth = 1;
-    var y;
-    for (y = 60; y < C.HEIGHT; y += 46) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(C.WIDTH, y);
-      ctx.stroke();
-    }
-    // Lampu dermaga di kejauhan.
-    ctx.fillStyle = 'rgba(234,246,255,0.5)';
-    var stars = [[40, 90], [90, 60], [430, 80], [400, 55], [200, 70], [300, 58]];
-    stars.forEach(function (s) {
-      ctx.fillRect(s[0], s[1], 2, 2);
-    });
+function drawRails(ctx) {
+  ctx.lineCap = 'round';
+  // Rel luar neon cyan.
+  ctx.strokeStyle = CFG.COL.cyan;
+  ctx.lineWidth = 3;
+  ctx.shadowColor = CFG.COL.cyan;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  for (let i = 0; i < TABLE.walls.length; i++) {
+    const s = TABLE.walls[i];
+    ctx.moveTo(s.x1, s.y1);
+    ctx.lineTo(s.x2, s.y2);
   }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // Lane plunger (kanan) — garis putus oranye.
+  ctx.strokeStyle = CFG.COL.orange;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(CFG.LANE_X0, CFG.LANE_TOP_Y);
+  ctx.lineTo(CFG.LANE_X0, CFG.H - 30);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Label lane.
+  ctx.fillStyle = CFG.COL.orange;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LAUNCH', 445, 780);
+}
 
-  function drawWalls(ctx) {
-    glow(ctx, COL.wall, 10);
-    ctx.strokeStyle = COL.wall;
+function drawBumpers(ctx) {
+  for (let i = 0; i < TABLE.bumpers.length; i++) {
+    const b = TABLE.bumpers[i];
+    const lit = b.flash > 0 || b.lit > 0;
+    if (lit) glowCircle(ctx, b.x, b.y, b.r, CFG.COL.magenta, 0.85);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? CFG.COL.magenta : '#3a1440';
+    ctx.fill();
     ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    NH.Table.WALLS.forEach(function (w) {
-      ctx.moveTo(w.x1, w.y1);
-      ctx.lineTo(w.x2, w.y2);
-    });
+    ctx.strokeStyle = lit ? CFG.COL.white : CFG.COL.magenta;
     ctx.stroke();
-    noGlow(ctx);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r * 0.45, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? CFG.COL.white : CFG.COL.magenta;
+    ctx.fill();
+    ctx.fillStyle = CFG.COL.white;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.label, b.x, b.y + b.r + 12);
   }
+  ctx.textBaseline = 'alphabetic';
+}
 
-  // Mercusuar di kiri atas — menara + sinar (ramp kiri LIGHTHOUSE).
-  function drawLighthouse(ctx) {
-    var x = 52;
-    var yTop = 210;
-    var yBot = 330;
-    glow(ctx, COL.yellow, 14);
-    ctx.fillStyle = '#1a2440';
-    ctx.strokeStyle = COL.yellow;
+function drawSlings(ctx) {
+  for (let i = 0; i < TABLE.slings.length; i++) {
+    const s = TABLE.slings[i];
+    const lit = s.flash > 0;
+    ctx.beginPath();
+    ctx.moveTo(s.x1, s.y1);
+    ctx.lineTo(s.x2, s.y2);
+    ctx.lineTo(s.x1, s.y2);
+    ctx.closePath();
+    ctx.fillStyle = lit ? CFG.COL.yellow : 'rgba(255,159,28,0.25)';
+    ctx.fill();
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x - 12, yBot);
-    ctx.lineTo(x - 7, yTop);
-    ctx.lineTo(x + 7, yTop);
-    ctx.lineTo(x + 12, yBot);
-    ctx.closePath();
+    ctx.strokeStyle = CFG.COL.orange;
+    ctx.stroke();
+  }
+}
+
+function drawRamps(ctx) {
+  // Busur ramp kiri (mercusuar) & kanan (skill shot).
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,240,255,0.35)';
+  ctx.beginPath();
+  ctx.arc(96, 210, 62, Math.PI * 0.9, Math.PI * 1.9);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,45,149,0.35)';
+  ctx.beginPath();
+  ctx.arc(384, 210, 62, Math.PI * 1.1, Math.PI * 2.1);
+  ctx.stroke();
+  // Menara mercusuar kecil di ramp kiri.
+  ctx.fillStyle = CFG.COL.cyan;
+  ctx.fillRect(58, 176, 14, 34);
+  ctx.fillStyle = CFG.COL.yellow;
+  ctx.beginPath();
+  ctx.arc(65, 172, 9, 0, Math.PI * 2);
+  ctx.fill();
+  // Label ramp.
+  ctx.fillStyle = CFG.COL.cyan;
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LIGHTHOUSE', 100, 256);
+  ctx.fillStyle = CFG.COL.magenta;
+  ctx.fillText('SKILL SHOT', 380, 256);
+  ctx.fillStyle = CFG.COL.dim;
+  ctx.font = '11px sans-serif';
+  ctx.fillText('+1000', 100, 272);
+  ctx.fillText('+1000', 380, 272);
+}
+
+function drawTargets(ctx) {
+  for (let i = 0; i < TABLE.targets.length; i++) {
+    const t = TABLE.targets[i];
+    ctx.fillStyle = t.down ? 'rgba(90,107,140,0.35)' : CFG.COL.orange;
+    ctx.strokeStyle = t.down ? CFG.COL.dim : CFG.COL.yellow;
+    ctx.lineWidth = 2;
+    rr(ctx, t.x, t.y, t.w, t.h, 4);
     ctx.fill();
     ctx.stroke();
-    // Pita merah menara.
-    ctx.strokeStyle = COL.magenta;
+    ctx.fillStyle = t.down ? CFG.COL.dim : '#1a0e00';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(t.n), t.x + t.w / 2, t.y + t.h / 2 + 1);
+  }
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = CFG.COL.orange;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('CONTAINERS +500', 240, 462);
+}
+
+function drawMultLights(ctx) {
+  for (let i = 0; i < TABLE.multLights.length; i++) {
+    const L = TABLE.multLights[i];
+    if (L.lit) glowCircle(ctx, L.x, L.y, 13, CFG.COL.green, 0.9);
     ctx.beginPath();
-    ctx.moveTo(x - 10, 260); ctx.lineTo(x + 10, 260);
-    ctx.moveTo(x - 9, 295); ctx.lineTo(x + 9, 295);
+    ctx.arc(L.x, L.y, 13, 0, Math.PI * 2);
+    ctx.fillStyle = L.lit ? CFG.COL.green : '#12203a';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = L.lit ? CFG.COL.white : CFG.COL.green;
     ctx.stroke();
-    // Lampu mercusuar + sorot.
-    ctx.fillStyle = COL.yellow;
-    ctx.beginPath();
-    ctx.arc(x, yTop - 6, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,225,77,0.13)';
-    ctx.beginPath();
-    ctx.moveTo(x, yTop - 6);
-    ctx.lineTo(x + 150, yTop - 60);
-    ctx.lineTo(x + 150, yTop + 20);
-    ctx.closePath();
-    ctx.fill();
-    noGlow(ctx);
-  }
-
-  function drawBumpers(ctx) {
-    NH.Table.BUMPERS.forEach(function (b) {
-      var lit = b.lit;
-      glow(ctx, b.color, 6 + lit * 26);
-      ctx.fillStyle = lit > 0.4 ? b.color : '#101a3a';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      // Inti bumper.
-      ctx.fillStyle = lit > 0.15 ? '#ffffff' : b.color;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-      noGlow(ctx);
-      // Jangkar di bumper tengah.
-      if (b.id === 'bumperC') {
-        ctx.strokeStyle = '#0a1030';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(b.x, b.y + 4, 7, 0, Math.PI * 1.05);
-        ctx.moveTo(b.x, b.y - 9);
-        ctx.lineTo(b.x, b.y + 9);
-        ctx.moveTo(b.x - 6, b.y - 6);
-        ctx.lineTo(b.x + 6, b.y - 6);
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#eaf6ff';
-      ctx.font = 'bold 10px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('+100', b.x, b.y + b.r + 14);
-    });
-  }
-
-  function drawSlingshots(ctx) {
-    NH.Table.SLINGSHOTS.forEach(function (s) {
-      var lit = s.lit;
-      glow(ctx, s.color, 4 + lit * 20);
-      ctx.fillStyle = lit > 0.3 ? s.color : '#131c3f';
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(s.tri[0][0], s.tri[0][1]);
-      ctx.lineTo(s.tri[1][0], s.tri[1][1]);
-      ctx.lineTo(s.tri[2][0], s.tri[2][1]);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      noGlow(ctx);
-    });
-  }
-
-  // Ramp: busur orbit + gerbang sensor + label di posisi labelAt (table.js),
-  // supaya label tidak menyentuh bumper tetangga.
-  function drawRamps(ctx) {
-    NH.Table.RAMPS.forEach(function (r) {
-      var lit = r.lit;
-      glow(ctx, r.color, 4 + lit * 16);
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(r.arc.cx, r.arc.cy, r.arc.r, r.arc.a0, r.arc.a1);
-      ctx.stroke();
-      ctx.fillStyle = lit > 0.3 ? '#ffffff' : r.color;
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, 7, 0, Math.PI * 2);
-      ctx.fill();
-      noGlow(ctx);
-      ctx.fillStyle = r.color;
-      ctx.font = 'bold 10px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(r.name, r.labelAt.x, r.labelAt.y);
-      ctx.fillText('+1000', r.labelAt.x, r.labelAt.y + 14);
-    });
-  }
-
-  // Lampu tangga multiplier di meja: x2 / x3 / x5 menyala sesuai level.
-  function drawMultLadder(ctx) {
-    var mult = NH.Scoring.multiplier();
-    ctx.font = 'bold 9px monospace';
+    ctx.fillStyle = L.lit ? '#062b16' : CFG.COL.green;
+    ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = COL.textDim;
-    ctx.fillText('MULTIPLIER', 126, 406);
-    NH.Table.MULT_LADDER.forEach(function (lamp) {
-      var on = mult >= lamp.mult;
-      glow(ctx, lamp.color, on ? 14 : 3);
-      ctx.fillStyle = on ? lamp.color : '#131c3f';
-      ctx.beginPath();
-      ctx.arc(lamp.x, lamp.y, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = lamp.color;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      noGlow(ctx);
-      ctx.fillStyle = on ? '#0a1030' : lamp.color;
-      ctx.font = 'bold 9px monospace';
-      ctx.fillText('x' + lamp.mult, lamp.x, lamp.y + 3);
-    });
+    ctx.textBaseline = 'middle';
+    ctx.fillText(L.label, L.x, L.y + 1);
   }
+  ctx.textBaseline = 'alphabetic';
+}
 
-  function drawTargets(ctx) {
-    NH.Table.TARGETS.forEach(function (t) {
-      if (t.down) {
-        // Kontainer jatuh: gambar rata di dasar.
-        ctx.fillStyle = '#1a2440';
-        ctx.strokeStyle = t.color;
-        ctx.lineWidth = 1.5;
-        ctx.fillRect(t.x, t.y + t.h - 6, t.w, 6);
-        ctx.strokeRect(t.x, t.y + t.h - 6, t.w, 6);
-        return;
-      }
-      glow(ctx, t.color, 8);
-      ctx.fillStyle = '#1a2440';
-      ctx.fillRect(t.x, t.y, t.w, t.h);
-      ctx.strokeStyle = t.color;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(t.x, t.y, t.w, t.h);
-      // Garis vertikal kontainer.
-      ctx.strokeStyle = t.color;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(t.x + 8, t.y); ctx.lineTo(t.x + 8, t.y + t.h);
-      ctx.moveTo(t.x + 17, t.y); ctx.lineTo(t.x + 17, t.y + t.h);
-      ctx.moveTo(t.x + 26, t.y); ctx.lineTo(t.x + 26, t.y + t.h);
-      ctx.stroke();
-      noGlow(ctx);
-      // Nomor di dalam kotak kontainer (bukan di atas) supaya tidak
-      // bertabrakan dengan label "CONTAINERS +500".
-      ctx.fillStyle = t.color;
-      ctx.font = 'bold 12px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(t.label, t.x + t.w / 2, t.y + 15);
-    });
-    ctx.fillStyle = COL.orange;
-    ctx.font = 'bold 10px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('CONTAINERS  +500', 240, 322);
-  }
+function drawDrain(ctx) {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(CFG.DRAIN.x, CFG.DRAIN.y, CFG.DRAIN.w, CFG.DRAIN.h);
+  ctx.strokeStyle = CFG.COL.magenta;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(CFG.DRAIN.x, CFG.DRAIN.y, CFG.DRAIN.w, CFG.DRAIN.h);
+  ctx.fillStyle = CFG.COL.magenta;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('DRAIN', 240, CFG.DRAIN.y + CFG.DRAIN.h + 14);
+}
 
-  function drawFlipper(ctx, f) {
-    var t = NH.Flippers.tip(f);
-    glow(ctx, COL.flipper, 12);
-    ctx.strokeStyle = COL.flipper;
+function drawFlippers(ctx, F) {
+  const parts = [F.left, F.right];
+  for (let i = 0; i < parts.length; i++) {
+    const f = parts[i];
+    const tip = flipperTip(f);
     ctx.lineCap = 'round';
-    ctx.lineWidth = C.FLIPPER_RADIUS * 2;
+    ctx.strokeStyle = CFG.COL.flipper;
+    ctx.lineWidth = CFG.FLIP_R * 2;
+    ctx.shadowColor = CFG.COL.flipper;
+    ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.moveTo(f.pivot.x, f.pivot.y);
-    ctx.lineTo(t.x, t.y);
+    ctx.lineTo(tip.x, tip.y);
     ctx.stroke();
-    noGlow(ctx);
-    ctx.fillStyle = '#ffffff';
+    ctx.shadowBlur = 0;
     ctx.beginPath();
-    ctx.arc(f.pivot.x, f.pivot.y, 4, 0, Math.PI * 2);
+    ctx.arc(f.pivot.x, f.pivot.y, CFG.FLIP_R, 0, Math.PI * 2);
+    ctx.fillStyle = CFG.COL.white;
     ctx.fill();
   }
+}
 
-  // Bola + jejak samar (trail) supaya gerak cepat terbaca.
-  function drawBall(ctx, ball, trail) {
-    if (!ball) return;
-    if (trail) {
-      trail.forEach(function (p, i) {
-        ctx.fillStyle = 'rgba(159,216,255,' + (0.05 + 0.05 * i) + ')';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, ball.r * (0.4 + 0.1 * i), 0, Math.PI * 2);
-        ctx.fill();
-      });
-    }
-    glow(ctx, '#9fd8ff', 14);
-    ctx.fillStyle = COL.ball;
+function drawBall(ctx, G) {
+  const b = G.ball;
+  if (!b) return;
+  // Jejak bola.
+  for (let i = 0; i < G.trail.length; i++) {
+    const p = G.trail[i];
+    const a = (i / Math.max(1, G.trail.length)) * 0.35;
+    ctx.globalAlpha = a;
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
-    ctx.fill();
-    noGlow(ctx);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath();
-    ctx.arc(ball.x - 3, ball.y - 3, 2.5, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, b.r * 0.6, 0, Math.PI * 2);
+    ctx.fillStyle = CFG.COL.cyan;
     ctx.fill();
   }
-
-  function drawDrainLabels(ctx) {
-    ctx.fillStyle = COL.textDim;
-    ctx.font = 'bold 10px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('OUTLANE', 56, 742);
-    ctx.fillText('OUTLANE', 398, 742);
-    ctx.fillStyle = COL.magenta;
-    ctx.fillText('DRAIN', 240, 780);
+  ctx.globalAlpha = 1;
+  glowCircle(ctx, b.x, b.y, b.r, CFG.COL.white, 0.5);
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+  ctx.fillStyle = CFG.COL.ball;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = CFG.COL.cyan;
+  ctx.stroke();
+  // Power launch (saat charging).
+  if (b.inPlunger && G.launchPower > 0) {
+    ctx.fillStyle = CFG.COL.orange;
+    ctx.fillRect(CFG.LANE_X1 + 4, 700, 8, -90 * G.launchPower);
+    ctx.strokeStyle = CFG.COL.orange;
+    ctx.strokeRect(CFG.LANE_X1 + 4, 610, 8, 90);
   }
+}
 
-  // Jalur plunger + pengukur daya launch.
-  function drawPlunger(ctx, charge) {
-    ctx.fillStyle = '#131c3f';
-    ctx.fillRect(424, 700, 32, 60);
-    ctx.strokeStyle = COL.wall;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(424, 700, 32, 60);
-    if (charge > 0) {
-      var h = 56 * charge;
-      ctx.fillStyle = charge > 0.75 ? COL.magenta : COL.yellow;
-      ctx.fillRect(428, 756 - h, 24, h);
-    }
-    ctx.fillStyle = COL.textDim;
-    ctx.font = 'bold 10px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('SPACE', 440, 775);
+function drawHUD(ctx, G) {
+  const S = G.score;
+  ctx.textAlign = 'left';
+  // Skor besar.
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(String(S.score).padStart(6, '0'), 24, 40);
+  // Multiplier besar.
+  ctx.fillStyle = S.mult() >= 5 ? CFG.COL.green : S.mult() >= 3 ? CFG.COL.yellow : CFG.COL.cyan;
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('x' + S.mult(), CFG.W - 24, 40);
+  // Combo + ball-save + bola tersisa.
+  ctx.fillStyle = CFG.COL.magenta;
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'left';
+  if (S.combo >= 2) ctx.fillText('COMBO x' + S.combo, 24, 62);
+  if (S.ballSaveT > 0) {
+    ctx.fillStyle = CFG.COL.green;
+    ctx.fillText('BALL SAVE ' + S.ballSaveT.toFixed(1) + 's', 150, 62);
   }
-
-  function drawHUD(ctx, state) {
-    var S = NH.Scoring.S;
-    // Panel atas.
-    ctx.fillStyle = 'rgba(7,10,30,0.92)';
-    ctx.fillRect(0, 0, C.WIDTH, 34);
-    ctx.strokeStyle = COL.wall;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, 34);
-    ctx.lineTo(C.WIDTH, 34);
-    ctx.stroke();
-    // Skor besar, kiri.
-    ctx.fillStyle = COL.text;
-    ctx.font = 'bold 26px monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText(S.score.toLocaleString('en-US'), 14, 26);
-    // Multiplier besar, tengah.
-    var mult = NH.Scoring.multiplier();
-    ctx.fillStyle = mult >= 5 ? COL.magenta : (mult >= 2 ? COL.yellow : COL.textDim);
-    ctx.font = 'bold 22px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('x' + mult, 240, 26);
-    // Bola tersisa, kanan.
-    ctx.fillStyle = COL.text;
-    ctx.font = 'bold 15px monospace';
-    ctx.textAlign = 'right';
-    var balls = '';
-    var i;
-    for (i = 0; i < C.BALLS_PER_GAME; i++) {
-      balls += (i < S.ballsLeft) ? '●' : '○';
-    }
-    ctx.fillText(balls, C.WIDTH - 14, 25);
-    // Combo.
-    if (S.combo >= 2) {
-      ctx.fillStyle = COL.orange;
-      ctx.font = 'bold 15px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('COMBO x' + S.combo, 240, 56);
-    }
-    // Ball save.
-    if (NH.Scoring.ballSaveActive() && state === 'playing') {
-      ctx.fillStyle = COL.green;
-      ctx.font = 'bold 13px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('BALL SAVE ' + NH.Scoring.ballSaveSecondsLeft().toFixed(1) + 's', 240, 76);
-    }
-    // Event terakhir (1,6 detik).
-    if (S.lastEvent && performance.now() - S.lastEventAt < 1600) {
-      ctx.fillStyle = COL.yellow;
-      ctx.font = 'bold 14px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(S.lastEvent, 240, 96);
-    }
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = '13px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('BALL ' + Math.max(0, S.ballsLeft) + '  •  BEST ' + S.maxOneBall, CFG.W - 24, 62);
+  // Teks skor melayang.
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 14px sans-serif';
+  for (let i = 0; i < S.floaters.length; i++) {
+    const f = S.floaters[i];
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.t));
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.fillText(f.txt, f.x, f.y);
   }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+}
 
-  function drawOverlay(ctx, state) {
-    if (state === 'menu') {
-      ctx.fillStyle = 'rgba(7,10,30,0.72)';
-      ctx.fillRect(0, 0, C.WIDTH, C.HEIGHT);
-      ctx.fillStyle = COL.wall;
-      ctx.font = 'bold 34px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('NEON HARBOR', 240, 300);
-      ctx.fillStyle = COL.magenta;
-      ctx.font = 'bold 15px monospace';
-      ctx.fillText('— DERMAGA NEON —', 240, 330);
-      ctx.fillStyle = COL.text;
-      ctx.font = '15px monospace';
-      ctx.fillText('Z / ←  flipper kiri      / / →  flipper kanan', 240, 400);
-      ctx.fillText('SPASI tahan = isi daya, lepas = luncurkan', 240, 426);
-      ctx.fillText('Klik kiri / kanan layar = flipper', 240, 452);
-      ctx.fillStyle = COL.yellow;
-      ctx.font = 'bold 17px monospace';
-      ctx.fillText('Tekan SPASI untuk mulai', 240, 510);
-      ctx.fillStyle = COL.textDim;
-      ctx.font = '13px monospace';
-      ctx.fillText('Ramp + kontainer menaikkan multiplier x2 → x3 → x5', 240, 548);
-      ctx.fillText('Ball-save 5 detik setelah launch', 240, 570);
-    } else if (state === 'gameover') {
-      ctx.fillStyle = 'rgba(7,10,30,0.78)';
-      ctx.fillRect(0, 0, C.WIDTH, C.HEIGHT);
-      ctx.fillStyle = COL.magenta;
-      ctx.font = 'bold 30px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('GAME OVER', 240, 320);
-      ctx.fillStyle = COL.text;
-      ctx.font = 'bold 22px monospace';
-      ctx.fillText('SKOR ' + NH.Scoring.S.score.toLocaleString('en-US'), 240, 370);
-      ctx.font = '15px monospace';
-      ctx.fillStyle = COL.textDim;
-      ctx.fillText('Skor maks 1 bola: ' + NH.Scoring.S.maxScoreOneBall.toLocaleString('en-US'), 240, 404);
-      ctx.fillStyle = COL.yellow;
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText('Tekan SPASI untuk main lagi', 240, 460);
-    }
+function drawMenu(ctx, G) {
+  ctx.fillStyle = 'rgba(7,11,30,0.82)';
+  ctx.fillRect(0, 0, CFG.W, CFG.H);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = CFG.COL.cyan;
+  ctx.font = 'bold 44px sans-serif';
+  ctx.fillText('NEON', 240, 300);
+  ctx.fillStyle = CFG.COL.magenta;
+  ctx.fillText('HARBOR', 240, 348);
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = '15px sans-serif';
+  ctx.fillText('Dermaga Neon — pinball tiga lapis skor', 240, 380);
+  ctx.fillStyle = CFG.COL.yellow;
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('Bumper +100  •  Ramp +1000  •  Kontainer +500', 240, 412);
+  ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 5 detik', 240, 434);
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = '14px sans-serif';
+  ctx.fillText('Z / ←  flipper kiri      X / →  flipper kanan', 240, 480);
+  ctx.fillText('SPASI tahan = charge launch, lepas = luncurkan', 240, 502);
+  ctx.fillText('ENTER untuk mulai', 240, 532);
+  ctx.fillStyle = CFG.COL.dim;
+  ctx.font = '12px sans-serif';
+  ctx.fillText('3 bola  •  skor maksimum teoretis 159.000 / bola', 240, 566);
+  ctx.textAlign = 'left';
+}
+
+function drawGameOver(ctx, G) {
+  ctx.fillStyle = 'rgba(7,11,30,0.85)';
+  ctx.fillRect(0, 0, CFG.W, CFG.H);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = CFG.COL.magenta;
+  ctx.font = 'bold 38px sans-serif';
+  ctx.fillText('GAME OVER', 240, 320);
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('SKOR ' + G.score.score, 240, 368);
+  ctx.fillStyle = CFG.COL.cyan;
+  ctx.font = '15px sans-serif';
+  ctx.fillText('Combo terbaik x' + G.score.bestCombo + '  •  Bola terbaik ' + G.score.maxOneBall, 240, 400);
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = '14px sans-serif';
+  ctx.fillText('ENTER untuk main lagi', 240, 448);
+  ctx.textAlign = 'left';
+}
+
+function drawScene(ctx, G) {
+  drawBackground(ctx);
+  drawRails(ctx);
+  drawBumpers(ctx);
+  drawSlings(ctx);
+  drawRamps(ctx);
+  drawTargets(ctx);
+  drawMultLights(ctx);
+  drawDrain(ctx);
+  if (G.state === 'playing') {
+    drawFlippers(ctx, G.flippers);
+    drawBall(ctx, G);
+    drawHUD(ctx, G);
+  } else if (G.state === 'menu') {
+    drawFlippers(ctx, G.flippers);
+    drawBall(ctx, G);
+    drawHUD(ctx, G);
+    drawMenu(ctx, G);
+  } else if (G.state === 'gameover') {
+    drawHUD(ctx, G);
+    drawGameOver(ctx, G);
   }
-
-  function render(ctx, game) {
-    drawBackground(ctx);
-    drawLighthouse(ctx);
-    drawWalls(ctx);
-    drawRamps(ctx);
-    drawBumpers(ctx);
-    drawSlingshots(ctx);
-    drawTargets(ctx);
-    drawMultLadder(ctx);
-    drawFlipper(ctx, NH.Flippers.left);
-    drawFlipper(ctx, NH.Flippers.right);
-    drawDrainLabels(ctx);
-    drawPlunger(ctx, game.plungerCharge);
-    drawBall(ctx, game.ball, game.ballTrail);
-    drawHUD(ctx, game.state);
-    drawOverlay(ctx, game.state);
-  }
-
-  return { render: render };
-})();
+}

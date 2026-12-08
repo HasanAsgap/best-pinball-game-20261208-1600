@@ -1,322 +1,167 @@
 // NEON HARBOR — main.js
-// Loop game, state (menu / playing / gameover), launch plunger, drain, dan
-// orkestrasi semua tabrakan: dinding, bumper, slingshot, ramp, target, flipper.
-// Bola cepat dibagi ke substep supaya tidak menembus dinding tipis.
-var NH = window.NH || (window.NH = {});
+// Loop game, state (menu / playing / gameover), launch plunger,
+// drain & ball-save, dan API tes (window.NH) untuk bot headless.
+const G = {
+  state: 'menu',
+  time: 0,
+  ball: null,
+  flippers: null,
+  score: null,
+  audio: AudioSys,
+  trail: [],
+  launchPower: 0,
+  drained: false,
+  raf: 0,
+  lastT: 0,
+};
 
-NH.Main = (function () {
-  var C = NH.CONFIG;
+function resetBallToPlunger() {
+  G.ball = makeBall(CFG.LANE_BALL_X, CFG.LANE_BALL_Y);
+  G.ball.inPlunger = true;
+  G.trail = [];
+  G.launchPower = 0;
+}
 
-  var game = {
-    state: 'menu',           // 'menu' | 'playing' | 'gameover'
-    ball: null,              // {x,y,vx,vy,r}
-    ballTrail: [],           // posisi bola beberapa frame terakhir (jejak)
-    inPlay: false,           // bola sudah diluncurkan dari plunger
-    plungerCharge: 0,        // 0..1 saat tahan spasi
-    charging: false,
-    chargeStart: 0,
-    launchTime: 0,
-    skillShotPending: false, // pukulan pertama sesudah launch masih skill shot
-    bumperCd: {},            // id bumper -> timestamp boleh skor lagi
-    slingCd: {},             // id slingshot -> timestamp boleh skor lagi
-    lastTs: 0,
-    frames: 0,
-    stuckTime: 0             // detik bola nyaris diam (anti-macet)
+function startGame() {
+  G.score = newScore();
+  resetLights();
+  resetTargets();
+  resetBallToPlunger();
+  G.state = 'playing';
+  G.drained = false;
+}
+
+function initGame() {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  G.canvas = canvas;
+  G.ctx = ctx;
+  G.flippers = makeFlippers();
+  G.score = newScore();
+  resetBallToPlunger();
+  attachInput(canvas);
+  // API untuk bot / tes headless.
+  window.NH = {
+    G: G, CFG: CFG, TABLE: TABLE, Input: Input,
+    state: function () {
+      const b = G.ball;
+      return {
+        state: G.state,
+        score: G.score.score,
+        mult: G.score.mult(),
+        combo: G.score.combo,
+        bestCombo: G.score.bestCombo,
+        ballsLeft: G.score.ballsLeft,
+        ballSaveT: Math.max(0, G.score.ballSaveT),
+        maxOneBall: G.score.maxOneBall,
+        ballX: b ? b.x : 0, ballY: b ? b.y : 0,
+        ballVX: b ? b.vx : 0, ballVY: b ? b.vy : 0,
+        inPlunger: b ? !!b.inPlunger : false,
+      };
+    },
+    setFlipper: setFlipper,
+    launch: function (power) {
+      if (G.ball && G.ball.inPlunger && G.state === 'playing') {
+        doLaunch(Math.max(0.35, Math.min(1, power || 1)));
+      }
+    },
   };
-
-  var canvas, ctx;
-
-  function spawnBallAtPlunger() {
-    game.ball = NH.Physics.makeBall(C.PLUNGER_X, 731);
-    game.ballTrail = [];
-    game.inPlay = false;
-    game.plungerCharge = 0;
-    game.charging = false;
-    NH.Flippers.reset();
-  }
-
-  function startGame() {
-    NH.Scoring.resetGame();
-    NH.Table.resetLights();
-    game.state = 'playing';
-    spawnBallAtPlunger();
-  }
-
-  function launchBall() {
-    if (!game.ball || game.inPlay) return;
-    var power = game.plungerCharge;
-    var vy = C.LAUNCH_MIN_VY + (C.LAUNCH_MAX_VY - C.LAUNCH_MIN_VY) * power;
-    game.ball.vy = vy;
-    game.ball.vx = 0;
-    game.inPlay = true;
-    game.plungerCharge = 0;
-    game.charging = false;
-    game.launchTime = performance.now();
-    game.skillShotPending = true;
-    NH.Scoring.startBall();
-    NH.Audio.launch();
-  }
-
-  function onDrain() {
-    var result = NH.Scoring.onDrain();
-    NH.Audio.drain();
-    if (result === 'saved') {
-      NH.Audio.ballSave();
-      spawnBallAtPlunger();
-    } else if (result === 'lost') {
-      spawnBallAtPlunger();
-    } else if (result === 'gameover') {
-      game.state = 'gameover';
-      game.ball = null;
-      game.ballTrail = [];
-      NH.Audio.gameOver();
-    }
-  }
-
-  // --- Tabrakan ---
-
-  function collideWalls(ball) {
-    NH.Table.WALLS.forEach(function (w) {
-      NH.Physics.collideSegment(ball, w.x1, w.y1, w.x2, w.y2, C.WALL_RESTITUTION);
-    });
-  }
-
-  function collideBumpers(ball) {
-    var t = performance.now();
-    NH.Table.BUMPERS.forEach(function (b) {
-      var hit = NH.Physics.collideCircle(ball, b.x, b.y, b.r, C.BUMPER_RESTITUTION, C.BUMPER_KICK);
-      if (!hit) return;
-      b.lit = 1;
-      NH.Audio.bumper();
-      if (!game.bumperCd[b.id] || t > game.bumperCd[b.id]) {
-        NH.Scoring.add(C.SCORE_BUMPER, 'BUMPER +100');
-        game.bumperCd[b.id] = t + 200;
-        if (game.skillShotPending) game.skillShotPending = false;
-      }
-    });
-  }
-
-  function collideSlingshots(ball) {
-    var t = performance.now();
-    NH.Table.SLINGSHOTS.forEach(function (s) {
-      var f = s.face;
-      var hit = NH.Physics.collideSegment(ball, f.x1, f.y1, f.x2, f.y2, 0.7);
-      if (!hit) return;
-      s.lit = 1;
-      NH.Audio.sling();
-      if (!game.slingCd[s.id] || t > game.slingCd[s.id]) {
-        // Tendangan menjauhi slingshot (ke bawah-tengah).
-        var dir = s.id === 'slingL' ? 1 : -1;
-        ball.vx += dir * C.SLING_KICK * 0.7;
-        ball.vy -= C.SLING_KICK * 0.4;
-        NH.Scoring.add(C.SCORE_SLING, 'SLINGSHOT +100');
-        game.slingCd[s.id] = t + 250;
-        if (game.skillShotPending) game.skillShotPending = false;
-      }
-    });
-  }
-
-  function collideRamps(ball) {
-    var t = performance.now();
-    NH.Table.RAMPS.forEach(function (r) {
-      if (r.cooldown > 0) return;
-      var dx = ball.x - r.x;
-      var dy = ball.y - r.y;
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d >= r.r + ball.r) return;
-      r.lit = 1;
-      r.cooldown = 1.0;
-      NH.Audio.ramp();
-      NH.Scoring.add(C.SCORE_RAMP, r.name + ' +1000');
-      NH.Scoring.raiseMultiplier(r.name);
-      // Dorongan searah gerak — ramp membawa bola.
-      var sp = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) || 1;
-      ball.vx += (ball.vx / sp) * 140;
-      ball.vy += (ball.vy / sp) * 140;
-      // Skill shot: ramp kanan sebagai pukulan pertama dalam 2,5 detik.
-      if (r.id === 'rampR' && game.skillShotPending && t - game.launchTime < 2500) {
-        NH.Scoring.add(C.SCORE_SKILL_SHOT, 'SKILL SHOT +2000');
-      }
-      game.skillShotPending = false;
-    });
-  }
-
-  function collideTargets(ball) {
-    NH.Table.TARGETS.forEach(function (tg) {
-      if (tg.down) return;
-      var hit = NH.Physics.collideRect(ball, tg.x, tg.y, tg.w, tg.h, 0.55);
-      if (!hit) return;
-      tg.down = true;
-      NH.Audio.target();
-      NH.Scoring.add(C.SCORE_TARGET, 'CONTAINER +500');
-      if (game.skillShotPending) game.skillShotPending = false;
-      if (NH.Table.allTargetsDown()) {
-        NH.Scoring.add(C.SCORE_TARGETS_ALL, 'SEMUA KONTAINER +2500');
-        NH.Scoring.raiseMultiplier('KONTAINER');
-        NH.Table.resetTargets();
-        NH.Audio.targetsAll();
-      }
-    });
-  }
-
-  // --- Update ---
-
-  function update(dt) {
-    NH.Flippers.update(dt);
-    NH.Scoring.tick(dt);
-    NH.Table.tickLights(dt);
-
-    // Isi daya plunger saat spasi ditahan.
-    if (game.charging && game.state === 'playing' && !game.inPlay) {
-      var elapsed = performance.now() - game.chargeStart;
-      game.plungerCharge = Math.min(1, elapsed / C.LAUNCH_CHARGE_MS);
-    }
-
-    if (game.state !== 'playing' || !game.ball) return;
-    if (!game.inPlay) return; // bola diam di plunger
-
-    var ball = game.ball;
-
-    // Substep: bagi langkah fisika agar bola cepat tidak menembus dinding.
-    var speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-    var sub = Math.max(1, Math.min(8, Math.ceil(speed * dt / (ball.r * 0.6))));
-    var sdt = dt / sub;
-    var i;
-    for (i = 0; i < sub; i++) {
-      NH.Physics.step(ball, sdt);
-      collideWalls(ball);
-      collideBumpers(ball);
-      collideSlingshots(ball);
-      collideRamps(ball);
-      collideTargets(ball);
-      NH.Flippers.collide(ball);
-      // Pengaman: jaga bola tetap di dalam meja.
-      if (ball.x < 20 + ball.r) { ball.x = 20 + ball.r; if (ball.vx < 0) ball.vx = -ball.vx * 0.5; }
-      if (ball.x > 460 - ball.r) { ball.x = 460 - ball.r; if (ball.vx > 0) ball.vx = -ball.vx * 0.5; }
-      if (ball.y < 42 + ball.r) { ball.y = 42 + ball.r; if (ball.vy < 0) ball.vy = -ball.vy * 0.5; }
-      if (ball.y > C.DRAIN_Y) break;
-    }
-
-    // Jejak bola untuk render (5 posisi terakhir).
-    game.ballTrail.push({ x: ball.x, y: ball.y });
-    if (game.ballTrail.length > 5) game.ballTrail.shift();
-
-    // Bola kembali ke jalur plunger: pelan dekat lantai -> siap luncur lagi.
-    var sp2 = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-    if (ball.x > 425 && ball.y > 700 && sp2 < 40) {
-      ball.x = C.PLUNGER_X; ball.y = 731; ball.vx = 0; ball.vy = 0;
-      game.ballTrail = [];
-      game.inPlay = false;
-      game.plungerCharge = 0;
-      game.charging = false;
-      return;
-    }
-
-    // Anti-macet: bola nyaris diam > 1,5 detik saat inPlay -> beri sentakan.
-    var sp3 = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-    if (sp3 < 25) {
-      game.stuckTime += dt;
-      if (game.stuckTime > 1.5) {
-        ball.vx += (Math.random() - 0.5) * 320;
-        ball.vy -= 240;
-        game.stuckTime = 0;
-      }
-    } else {
-      game.stuckTime = 0;
-    }
-
-    // Drain.
-    if (ball.y > C.DRAIN_Y) {
-      onDrain();
-    }
-  }
-
-  function render() {
-    NH.Render.render(ctx, game);
-  }
-
-  function loop(ts) {
-    var dt = game.lastTs ? (ts - game.lastTs) / 1000 : 0.016;
-    game.lastTs = ts;
-    if (dt > 1 / 30) dt = 1 / 30; // clamp frame lambat
-    if (dt > 0) update(dt);
-    render();
-    game.frames += 1;
-    requestAnimationFrame(loop);
-  }
-
-  // --- Input ---
-
-  function onInputEvent(name) {
-    if (name === 'flipperLDown') {
-      NH.Flippers.setActive('L', true);
-      NH.Audio.flipper();
-    } else if (name === 'flipperLUp') {
-      NH.Flippers.setActive('L', false);
-    } else if (name === 'flipperRDown') {
-      NH.Flippers.setActive('R', true);
-      NH.Audio.flipper();
-    } else if (name === 'flipperRUp') {
-      NH.Flippers.setActive('R', false);
-    } else if (name === 'spaceDown') {
-      if (game.state === 'menu' || game.state === 'gameover') {
-        startGame();
-      } else if (game.state === 'playing' && !game.inPlay && !game.charging) {
-        game.charging = true;
-        game.chargeStart = performance.now();
-        NH.Audio.ensure();
-      }
-    } else if (name === 'spaceUp') {
-      if (game.charging) {
-        launchBall();
-      }
-    }
-  }
-
-  function init() {
-    canvas = document.getElementById('game');
-    ctx = canvas.getContext('2d');
-    NH.Input.attach(canvas, onInputEvent);
-    spawnBallAtPlunger();
-    requestAnimationFrame(loop);
-  }
-
-  // API untuk tes otomatis (dipakai validasi headless).
-  function debugState() {
-    return {
-      state: game.state,
-      score: NH.Scoring.S.score,
-      multiplier: NH.Scoring.multiplier(),
-      combo: NH.Scoring.S.combo,
-      ballsLeft: NH.Scoring.S.ballsLeft,
-      ball: game.ball ? { x: Math.round(game.ball.x), y: Math.round(game.ball.y), vx: Math.round(game.ball.vx), vy: Math.round(game.ball.vy) } : null,
-      inPlay: game.inPlay,
-      frames: game.frames
-    };
-  }
-
-  function debugLaunch(power) {
-    if (game.state !== 'playing') startGame();
-    if (!game.ball) spawnBallAtPlunger();
-    game.plungerCharge = (power === undefined) ? 1 : power;
-    game.charging = false;
-    launchBall();
-  }
-
-  function debugFlipper(side, on) {
-    NH.Flippers.setActive(side, on);
-  }
-
-  return {
-    game: game,
-    init: init,
-    startGame: startGame,
-    debugState: debugState,
-    debugLaunch: debugLaunch,
-    debugFlipper: debugFlipper
+  G.lastT = performance.now();
+  const loop = function (t) {
+    const dt = Math.max(0.001, Math.min(1 / 30, (t - G.lastT) / 1000));
+    G.lastT = t;
+    tick(dt);
+    drawScene(ctx, G);
+    endFrameInput();
+    G.raf = requestAnimationFrame(loop);
   };
-})();
+  G.raf = requestAnimationFrame(loop);
+}
 
-window.addEventListener('DOMContentLoaded', function () {
-  NH.Main.init();
-});
+function doLaunch(power) {
+  const b = G.ball;
+  if (!b) return;
+  b.inPlunger = false;
+  b.vx = -30;
+  b.vy = CFG.LAUNCH_MAX_VY * power;
+  G.score.onLaunch();
+  if (G.audio) G.audio.launch();
+}
+
+// Bola jatuh kembali ke lane & nyaris diam -> bisa launch lagi.
+function maybeReplunger() {
+  const b = G.ball;
+  if (!b || b.inPlunger || G.state !== 'playing') return;
+  const sp = Math.hypot(b.vx, b.vy);
+  if (b.x > CFG.LANE_X0 && b.y > 690 && sp < 40) {
+    b.x = CFG.LANE_BALL_X; b.y = CFG.LANE_BALL_Y;
+    b.vx = 0; b.vy = 0;
+    b.inPlunger = true;
+    b.stuckT = 0;
+  }
+}
+
+function handleDrain() {
+  G.drained = false;
+  const res = G.score.onDrain();
+  if (res === 'saved') {
+    if (G.audio) G.audio.saved();
+    resetBallToPlunger();
+    return;
+  }
+  if (G.audio) G.audio.drain();
+  if (res === 'over') {
+    if (G.audio) G.audio.over();
+    G.state = 'gameover';
+    return;
+  }
+  resetBallToPlunger();
+}
+
+function tick(dt) {
+  G.time += dt;
+  if (G.state === 'menu') {
+    // Bola demo diam di flipper kiri (menarik untuk screenshot).
+    if (Input.startPressed) startGame();
+    updateFlippers(G.flippers, dt, Input);
+    return;
+  }
+  if (G.state === 'gameover') {
+    if (Input.startPressed) {
+      G.state = 'menu';
+      G.score = newScore();
+      resetBallToPlunger();
+    }
+    return;
+  }
+  // --- playing ---
+  updateFlippers(G.flippers, dt, Input);
+  // Charge launch saat Space ditahan & bola di plunger.
+  const b = G.ball;
+  if (b && b.inPlunger) {
+    if (Input.launchHeld) {
+      G.launchPower = Math.min(1, G.launchPower + dt / CFG.LAUNCH_CHARGE_T);
+    }
+    if (Input.launchReleased) {
+      const p = G.launchPower > 0.05 ? G.launchPower : 1;
+      G.launchPower = 0;
+      doLaunch(p);
+    }
+  } else {
+    G.launchPower = 0;
+  }
+  if (b && !b.inPlunger) {
+    stepPhysics(G, dt);
+  }
+  G.score.tick(dt);
+  decayFlashes(dt);
+  maybeReplunger();
+  if (G.drained) handleDrain();
+}
+
+// Boot saat DOM siap.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initGame);
+} else {
+  initGame();
+}

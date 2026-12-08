@@ -1,141 +1,131 @@
 // NEON HARBOR — scoring.js
-// Skor tiga lapis: (1) reaktif — bumper/slingshot +100; (2) bidik — ramp dan
-// kontainer menaikkan multiplier x1 -> x2 -> x3 -> x5; (3) skill — COMBO
-// berurutan dan ball-save 5 detik sesudah launch. Semua angka dari config.js.
-var NH = window.NH || (window.NH = {});
-
-NH.Scoring = (function () {
-  var C = NH.CONFIG;
-
-  var S = {
+// Skor tiga lapis yang saling mengunci:
+//  Lapisan 1 (reaktif): bumper & slingshot +100.
+//  Lapisan 2 (bidik): ramp +1000, kontainer +500; menyelesaikan satu
+//  lapis (kedua ramp, atau ketiga kontainer) menaikkan multiplier.
+//  Lapisan 3 (skill): ball-save 5 detik, combo berurutan, skill shot.
+// Multiplier: x1 -> x2 -> x3 -> x5. Lampu tangga di TABLE mengikuti.
+function newScore() {
+  const S = {
     score: 0,
-    multIndex: 0,        // 0 -> x1, 1 -> x2, 2 -> x3, 3 -> x5
-    combo: 0,            // pukulan ber-skor berurutan
-    comboTimer: 0,       // ms tersisa; habis -> combo reset
-    ballsLeft: C.BALLS_PER_GAME,
-    ballSaveUntil: 0,    // timestamp ms; 0 = ball-save tidak aktif
-    lastEvent: '',        // teks event terakhir untuk HUD
-    lastEventAt: 0,
-    maxScoreOneBall: 0,  // skor tertinggi dalam satu bola (terukur)
-    ballStartScore: 0
+    multIdx: 0,
+    combo: 0,
+    bestCombo: 0,
+    ballsLeft: CFG.BALLS_PER_GAME,
+    ballSaveT: 0,
+    launchT: 99,
+    skillDone: false,
+    rampL: false,
+    rampR: false,
+    oneBall: 0,
+    maxOneBall: 0,
+    lastGain: 0,
+    lastWhy: '',
+    floaters: [],   // teks skor melayang {x,y,txt,t}
   };
-
-  function multiplier() {
-    return C.MULTIPLIERS[S.multIndex];
-  }
-
-  function now() { return performance.now(); }
-
-  function flashEvent(text) {
-    S.lastEvent = text;
-    S.lastEventAt = now();
-  }
-
-  // Tambah skor: base x multiplier. Tiap pukulan ber-skor menaikkan combo;
-  // tiap kelipatan COMBO_BONUS_EVERY memberi bonus combo.
-  function add(base, label) {
-    var pts = base * multiplier();
-    S.score += pts;
+  S.mult = function () { return CFG.MULT_STEPS[S.multIdx]; };
+  S.add = function (base, why, x, y) {
+    const g = base * S.mult();
+    S.score += g;
+    S.oneBall += g;
+    S.lastGain = g;
+    S.lastWhy = why;
+    if (typeof x === 'number') S.floaters.push({ x: x, y: y, txt: '+' + g, t: 0.9 });
+    return g;
+  };
+  S.bumpCombo = function () {
     S.combo += 1;
-    S.comboTimer = C.COMBO_WINDOW_MS;
-    if (label) flashEvent(label + ' +' + pts.toLocaleString('en-US'));
-    if (S.combo > 0 && S.combo % C.COMBO_BONUS_EVERY === 0) {
-      var bonus = C.COMBO_BONUS * multiplier();
-      S.score += bonus;
-      flashEvent('COMBO x' + S.combo + ' BONUS +' + bonus.toLocaleString('en-US'));
+    if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+    if (S.combo % 5 === 0) {
+      S.add(CFG.PTS.comboBonus, 'COMBO x' + S.combo, 240, 360);
     }
-    return pts;
-  }
-
-  // Naikkan multiplier satu tingkat (x1->x2->x3->x5). Kembalikan level baru.
-  function raiseMultiplier(reason) {
-    if (S.multIndex < C.MULTIPLIERS.length - 1) {
-      S.multIndex += 1;
-      flashEvent(reason + ' — MULTIPLIER x' + multiplier());
-    } else {
-      flashEvent(reason + ' — MULTIPLIER SUDAH x5');
+  };
+  S.bumperHit = function (i) {
+    const bp = TABLE.bumpers[i];
+    S.add(CFG.PTS.bumper, 'BUMPER', bp.x, bp.y - 26);
+    S.bumpCombo();
+  };
+  S.slingHit = function (side) {
+    const sl = side === 'L' ? TABLE.slings[0] : TABLE.slings[1];
+    S.add(CFG.PTS.sling, 'SLING', (sl.x1 + sl.x2) / 2, (sl.y1 + sl.y2) / 2 - 14);
+    S.bumpCombo();
+  };
+  S.rampHit = function (which) {
+    const rp = CFG.RAMPS[which];
+    S.add(CFG.PTS.ramp, which === 'left' ? 'LIGHTHOUSE' : 'SKILL SHOT',
+      rp.x + rp.w / 2, rp.y + rp.h + 14);
+    S.bumpCombo();
+    // Skill shot: ramp kanan dalam jendela sesudah launch.
+    if (which === 'right' && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
+      S.skillDone = true;
+      S.add(CFG.PTS.skillShot, 'SKILL SHOT!', rp.x + rp.w / 2, rp.y - 10);
     }
-    return multiplier();
-  }
-
-  function resetMultiplier() { S.multIndex = 0; }
-  function resetCombo() { S.combo = 0; S.comboTimer = 0; }
-
-  // Dipanggil tiap frame (dt detik): combo timer menipis sampai habis.
-  function tick(dt) {
-    if (S.comboTimer > 0) {
-      S.comboTimer -= dt * 1000;
-      if (S.comboTimer <= 0) resetCombo();
+    if (which === 'left') S.rampL = true; else S.rampR = true;
+    if (S.rampL && S.rampR) {
+      S.rampL = false; S.rampR = false;
+      S.multUp();
     }
-  }
-
-  // Ball-save aktif selama BALL_SAVE_MS sesudah launch.
-  function armBallSave() {
-    S.ballSaveUntil = now() + C.BALL_SAVE_MS;
-  }
-
-  function ballSaveActive() {
-    return now() < S.ballSaveUntil;
-  }
-
-  function ballSaveSecondsLeft() {
-    return Math.max(0, (S.ballSaveUntil - now()) / 1000);
-  }
-
-  function startBall() {
-    S.ballStartScore = S.score;
-    S.combo = 0;
-    S.comboTimer = 0;
-    resetMultiplier();
-    armBallSave();
-  }
-
-  function endBall() {
-    var gained = S.score - S.ballStartScore;
-    if (gained > S.maxScoreOneBall) S.maxScoreOneBall = gained;
-  }
-
-  // Bola drain. Kembalikan 'saved' | 'lost' | 'gameover'.
-  function onDrain() {
-    if (ballSaveActive()) {
-      flashEvent('BALL SAVE!');
+  };
+  S.targetHit = function (i) {
+    const t = TABLE.targets[i];
+    S.add(CFG.PTS.target, 'CONTAINER ' + t.n, t.x + t.w / 2, t.y - 12);
+    S.bumpCombo();
+    let down = 0;
+    for (let k = 0; k < TABLE.targets.length; k++) if (TABLE.targets[k].down) down++;
+    if (down >= TABLE.targets.length) {
+      resetTargets();
+      S.multUp();
+    }
+  };
+  S.multUp = function () {
+    if (S.multIdx < CFG.MULT_STEPS.length - 1) {
+      S.multIdx += 1;
+      S.syncLights();
+      S.floaters.push({ x: 240, y: 200, txt: 'MULTIPLIER x' + S.mult(), t: 1.4 });
+    }
+  };
+  S.syncLights = function () {
+    // Lampu x2 menyala bila mult>=2, x3 bila >=3, x5 bila 5.
+    const m = S.mult();
+    TABLE.multLights[0].lit = m >= 2;
+    TABLE.multLights[1].lit = m >= 3;
+    TABLE.multLights[2].lit = m >= 5;
+  };
+  S.onLaunch = function () {
+    S.ballSaveT = CFG.BALL_SAVE_T;
+    S.launchT = 0;
+    S.skillDone = false;
+    S.oneBall = 0;
+    S.multIdx = 0;
+    S.rampL = false; S.rampR = false;
+    S.syncLights();
+    resetTargets();
+  };
+  // Dipanggil saat bola masuk drain. Kembalikan 'saved' | 'lost' | 'over'.
+  S.onDrain = function () {
+    if (S.ballSaveT > 0) {
+      S.ballSaveT = 0;
+      S.floaters.push({ x: 240, y: 420, txt: 'BALL SAVED!', t: 1.4 });
       return 'saved';
     }
-    endBall();
-    S.ballsLeft -= 1;
-    resetCombo();
-    resetMultiplier();
-    if (S.ballsLeft <= 0) return 'gameover';
-    return 'lost';
-  }
-
-  function resetGame() {
-    S.score = 0;
-    S.multIndex = 0;
+    if (S.oneBall > S.maxOneBall) S.maxOneBall = S.oneBall;
     S.combo = 0;
-    S.comboTimer = 0;
-    S.ballsLeft = C.BALLS_PER_GAME;
-    S.ballSaveUntil = 0;
-    S.lastEvent = '';
-    S.maxScoreOneBall = 0;
-    S.ballStartScore = 0;
-  }
-
-  return {
-    S: S,
-    multiplier: multiplier,
-    add: add,
-    raiseMultiplier: raiseMultiplier,
-    resetMultiplier: resetMultiplier,
-    resetCombo: resetCombo,
-    tick: tick,
-    armBallSave: armBallSave,
-    ballSaveActive: ballSaveActive,
-    ballSaveSecondsLeft: ballSaveSecondsLeft,
-    startBall: startBall,
-    endBall: endBall,
-    onDrain: onDrain,
-    resetGame: resetGame,
-    flashEvent: flashEvent
+    S.ballsLeft -= 1;
+    S.oneBall = 0;
+    S.multIdx = 0;
+    S.rampL = false; S.rampR = false;
+    S.syncLights();
+    resetTargets();
+    return S.ballsLeft <= 0 ? 'over' : 'lost';
   };
-})();
+  S.tick = function (dt) {
+    if (S.ballSaveT > 0) S.ballSaveT -= dt;
+    S.launchT += dt;
+    for (let i = S.floaters.length - 1; i >= 0; i--) {
+      S.floaters[i].t -= dt;
+      S.floaters[i].y -= 34 * dt;
+      if (S.floaters[i].t <= 0) S.floaters.splice(i, 1);
+    }
+  };
+  return S;
+}

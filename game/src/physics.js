@@ -1,120 +1,219 @@
 // NEON HARBOR — physics.js
-// Murni gerak bola: gravitasi, gesekan, dan tabrakan terhadap segmen garis,
-// lingkaran, dan persegi. Tidak tahu apa-apa soal skor, lampu, atau gambar.
-var NH = window.NH || (window.NH = {});
-
-NH.Physics = (function () {
-  var C = NH.CONFIG;
-
-  // Bola baru di posisi (x, y), diam.
-  function makeBall(x, y) {
-    return { x: x, y: y, vx: 0, vy: 0, r: C.BALL_RADIUS };
-  }
-
-  // Titik terdekat pada segmen (ax,ay)-(bx,by) ke titik (px,py).
-  // Mengembalikan titik itu beserta parameter t sepanjang segmen.
-  function closestOnSegment(px, py, ax, ay, bx, by) {
-    var dx = bx - ax;
-    var dy = by - ay;
-    var len2 = dx * dx + dy * dy;
-    var t = 0;
-    if (len2 > 0) t = ((px - ax) * dx + (py - ay) * dy) / len2;
-    if (t < 0) t = 0;
-    if (t > 1) t = 1;
-    return { x: ax + t * dx, y: ay + t * dy, t: t };
-  }
-
-  // Pantulkan kecepatan bola terhadap normal (nx,ny) dengan restitusi.
-  // Hanya bila bola sedang bergerak menuju permukaan (vn < 0).
-  function reflect(ball, nx, ny, restitution) {
-    var vn = ball.vx * nx + ball.vy * ny;
-    if (vn >= 0) return;
-    ball.vx -= (1 + restitution) * vn * nx;
-    ball.vy -= (1 + restitution) * vn * ny;
-  }
-
-  // Bola vs segmen dinding. Dorong bola keluar, pantulkan. True bila kena.
-  function collideSegment(ball, ax, ay, bx, by, restitution) {
-    var c = closestOnSegment(ball.x, ball.y, ax, ay, bx, by);
-    var dx = ball.x - c.x;
-    var dy = ball.y - c.y;
-    var d = Math.sqrt(dx * dx + dy * dy);
-    if (d >= ball.r || d === 0) return false;
-    var nx = dx / d;
-    var ny = dy / d;
-    ball.x = c.x + nx * ball.r;
-    ball.y = c.y + ny * ball.r;
-    reflect(ball, nx, ny, restitution);
-    return true;
-  }
-
-  // Bola vs lingkaran (pop bumper). kick menambah dorongan searah normal.
-  function collideCircle(ball, cx, cy, cr, restitution, kick) {
-    var dx = ball.x - cx;
-    var dy = ball.y - cy;
-    var d = Math.sqrt(dx * dx + dy * dy);
-    var minD = ball.r + cr;
-    if (d >= minD || d === 0) return false;
-    var nx = dx / d;
-    var ny = dy / d;
-    ball.x = cx + nx * minD;
-    ball.y = cy + ny * minD;
-    reflect(ball, nx, ny, restitution);
-    if (kick) {
-      ball.vx += nx * kick;
-      ball.vy += ny * kick;
-    }
-    return true;
-  }
-
-  // Bola vs persegi (drop target kontainer). True bila kena.
-  function collideRect(ball, rx, ry, rw, rh, restitution) {
-    var cx = Math.max(rx, Math.min(ball.x, rx + rw));
-    var cy = Math.max(ry, Math.min(ball.y, ry + rh));
-    var dx = ball.x - cx;
-    var dy = ball.y - cy;
-    var d = Math.sqrt(dx * dx + dy * dy);
-    if (d >= ball.r) return false;
-    var nx;
-    var ny;
-    if (d === 0) {
-      // Bola tepat di dalam persegi: dorong ke atas.
-      nx = 0;
-      ny = -1;
-      ball.y = ry - ball.r;
-    } else {
-      nx = dx / d;
-      ny = dy / d;
-      ball.x = cx + nx * ball.r;
-      ball.y = cy + ny * ball.r;
-    }
-    reflect(ball, nx, ny, restitution);
-    return true;
-  }
-
-  // Satu langkah gerak: gravitasi, gesekan udara, batas kecepatan, geser.
-  function step(ball, dt) {
-    ball.vy += C.GRAVITY * dt;
-    var drag = 1 - C.AIR_DRAG * dt;
-    if (drag < 0) drag = 0;
-    ball.vx *= drag;
-    ball.vy *= drag;
-    var sp = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
-    if (sp > C.MAX_SPEED) {
-      ball.vx = ball.vx / sp * C.MAX_SPEED;
-      ball.vy = ball.vy / sp * C.MAX_SPEED;
-    }
-    ball.x += ball.vx * dt;
-    ball.y += ball.vy * dt;
-  }
-
+// Gravitasi, integrasi bola, tabrakan dinding/bumper/slingshot/flipper,
+// sensor ramp & drop target, drain, dan anti-stuck. Dipanggil main.js
+// tiap frame lewat stepPhysics(G, dt). G membawa ball, flippers,
+// score, audio, dan TABLE.
+function makeBall(x, y) {
   return {
-    makeBall: makeBall,
-    closestOnSegment: closestOnSegment,
-    reflect: reflect,
-    collideSegment: collideSegment,
-    collideCircle: collideCircle,
-    collideRect: collideRect,
-    step: step
+    x: x, y: y, vx: 0, vy: 0, r: CFG.BALL_R,
+    inPlunger: true, stuckT: 0, prevX: x, prevY: y,
+    rampCool: 0, targetCool: 0, bumperCool: 0,
   };
-})();
+}
+
+function clampSpeed(b) {
+  const sp = Math.hypot(b.vx, b.vy);
+  if (sp > CFG.BALL_MAX_SPEED) {
+    const k = CFG.BALL_MAX_SPEED / sp;
+    b.vx *= k; b.vy *= k;
+  }
+}
+
+// Titik terdekat pada segmen (x1,y1)-(x2,y2) dari titik (px,py).
+function segClosest(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((px - x1) * dx + (py - y1) * dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return { x: x1 + t * dx, y: y1 + t * dy, t: t };
+}
+
+// Pantulkan bola dari segmen diam. Kembalikan true bila bertabrakan.
+function collideSeg(b, s, rest) {
+  const c = segClosest(b.x, b.y, s.x1, s.y1, s.x2, s.y2);
+  let dx = b.x - c.x, dy = b.y - c.y;
+  let d = Math.hypot(dx, dy);
+  if (d >= b.r || d === 0) return false;
+  dx /= d; dy /= d;
+  // Dorong keluar dari segmen.
+  b.x = c.x + dx * b.r;
+  b.y = c.y + dy * b.r;
+  const vn = b.vx * dx + b.vy * dy;
+  if (vn < 0) {
+    b.vx -= (1 + rest) * vn * dx;
+    b.vy -= (1 + rest) * vn * dy;
+  }
+  return true;
+}
+
+// Pantulkan bola dari lingkaran (bumper). kick menambah kecepatan menjauh.
+function collideCircle(b, cx, cy, r, rest, kick) {
+  let dx = b.x - cx, dy = b.y - cy;
+  let d = Math.hypot(dx, dy);
+  const minD = r + b.r;
+  if (d >= minD || d === 0) return false;
+  dx /= d; dy /= d;
+  b.x = cx + dx * minD;
+  b.y = cy + dy * minD;
+  const vn = b.vx * dx + b.vy * dy;
+  if (vn < 0) {
+    b.vx -= (1 + rest) * vn * dx;
+    b.vy -= (1 + rest) * vn * dy;
+  }
+  b.vx += dx * kick;
+  b.vy += dy * kick;
+  return true;
+}
+
+// Ujung flipper dari sudutnya (radian).
+function flipperTip(f) {
+  return {
+    x: f.pivot.x + Math.cos(f.angle) * CFG.FLIP_LEN,
+    y: f.pivot.y + Math.sin(f.angle) * CFG.FLIP_LEN,
+  };
+}
+
+// Tabrakan bola dengan flipper yang sedang berputar.
+// Tendangan sudut ditambahkan dari kecepatan sudut flipper.
+function collideFlipper(b, f) {
+  const tip = flipperTip(f);
+  const c = segClosest(b.x, b.y, f.pivot.x, f.pivot.y, tip.x, tip.y);
+  let dx = b.x - c.x, dy = b.y - c.y;
+  let d = Math.hypot(dx, dy);
+  const minD = b.r + CFG.FLIP_R;
+  if (d >= minD || d === 0) return false;
+  dx /= d; dy /= d;
+  b.x = c.x + dx * minD;
+  b.y = c.y + dy * minD;
+  // Kecepatan permukaan flipper di titik kontak (tegak lurus flipper).
+  const rr = Math.hypot(c.x - f.pivot.x, c.y - f.pivot.y);
+  const px = -Math.sin(f.angle), py = Math.cos(f.angle);
+  const surfVx = px * f.angVel * rr;
+  const surfVy = py * f.angVel * rr;
+  // Kecepatan relatif terhadap permukaan.
+  const rvx = b.vx - surfVx, rvy = b.vy - surfVy;
+  const vn = rvx * dx + rvy * dy;
+  if (vn < 0) {
+    b.vx -= 1.6 * vn * dx;
+    b.vy -= 1.6 * vn * dy;
+  }
+  // Tendangan ekstra saat flipper aktif menyentak ke atas.
+  if (Math.abs(f.angVel) > 2) {
+    b.vx += px * CFG.FLIP_KICK * 0.12;
+    b.vy += py * CFG.FLIP_KICK * 0.12 - 40;
+  }
+  return true;
+}
+
+// Cek apakah titik (x,y) di dalam rect.
+function inRect(x, y, rc) {
+  return x >= rc.x && x <= rc.x + rc.w && y >= rc.y && y <= rc.y + rc.h;
+}
+
+function stepPhysics(G, dt) {
+  const b = G.ball;
+  if (!b || G.state !== 'playing') return;
+  if (b.inPlunger) return; // bola di lane ditangani launch, bukan fisika bebas
+  const sub = CFG.SUBSTEPS;
+  const h = dt / sub;
+  for (let i = 0; i < sub; i++) {
+    b.prevX = b.x; b.prevY = b.y;
+    b.vy += CFG.GRAVITY * h;
+    b.x += b.vx * h;
+    b.y += b.vy * h;
+    clampSpeed(b);
+    // Belok lane: bola naik di ujung atas lane dibelokkan ke kiri (playfield).
+    if (b.x > CFG.LANE_X0 && b.y < CFG.LANE_TOP_Y + 80 && b.vy < 0) {
+      b.vx -= 1500 * h;
+    }
+    // Dinding luar + pemandu (segmen TABLE.walls).
+    for (let k = 0; k < TABLE.walls.length; k++) {
+      collideSeg(b, TABLE.walls[k], CFG.REST_WALL);
+    }
+    // Bumper: pantul + skor + lampu.
+    for (let k = 0; k < TABLE.bumpers.length; k++) {
+      const bp = TABLE.bumpers[k];
+      if (b.bumperCool <= 0 && collideCircle(b, bp.x, bp.y, bp.r, CFG.REST_BUMPER, 190)) {
+        bp.lit = 1; bp.flash = 0.35;
+        b.bumperCool = 0.12;
+        G.score.bumperHit(k);
+        if (G.audio) G.audio.bump();
+      }
+    }
+    // Slingshot: pantul + skor.
+    for (let k = 0; k < TABLE.slings.length; k++) {
+      const sl = TABLE.slings[k];
+      if (collideSeg(b, sl, CFG.REST_SLING)) {
+        sl.flash = 0.3;
+        b.vx += (sl.side === 'L' ? 1 : -1) * 130;
+        b.vy -= 120;
+        G.score.slingHit(sl.side);
+        if (G.audio) G.audio.sling();
+      }
+    }
+    // Flipper kiri & kanan.
+    if (collideFlipper(b, G.flippers.left)) {
+      if (G.audio) G.audio.flipHit();
+    }
+    if (collideFlipper(b, G.flippers.right)) {
+      if (G.audio) G.audio.flipHit();
+    }
+    // Ramp: sensor garis — bola melewati gate dari bawah ke atas.
+    if (b.rampCool <= 0) {
+      if (b.prevY > CFG.RAMPS.left.gateY && b.y <= CFG.RAMPS.left.gateY &&
+          b.x > CFG.RAMPS.left.x && b.x < CFG.RAMPS.left.x + CFG.RAMPS.left.w) {
+        b.rampCool = 0.6;
+        G.score.rampHit('left');
+        if (G.audio) G.audio.ramp();
+      } else if (b.prevY > CFG.RAMPS.right.gateY && b.y <= CFG.RAMPS.right.gateY &&
+          b.x > CFG.RAMPS.right.x && b.x < CFG.RAMPS.right.x + CFG.RAMPS.right.w) {
+        b.rampCool = 0.6;
+        G.score.rampHit('right');
+        if (G.audio) G.audio.ramp();
+      }
+    }
+    // Drop target kontainer: bola menyentuh kotak yang masih berdiri.
+    if (b.targetCool <= 0) {
+      for (let k = 0; k < TABLE.targets.length; k++) {
+        const t = TABLE.targets[k];
+        if (!t.down && inRect(b.x, b.y, { x: t.x - b.r, y: t.y - b.r, w: t.w + b.r * 2, h: t.h + b.r * 2 })) {
+          t.down = true;
+          b.targetCool = 0.25;
+          b.vy = -Math.abs(b.vy) * 0.4 - 60;
+          G.score.targetHit(k);
+          if (G.audio) G.audio.target();
+          break;
+        }
+      }
+    }
+    // Drain: bola masuk lubang bawah.
+    if (inRect(b.x, b.y, CFG.DRAIN)) {
+      G.drained = true;
+      return;
+    }
+    // Bola keluar batas (pengaman): kembalikan ke tengah.
+    if (b.y > CFG.H + 40 || b.x < -40 || b.x > CFG.W + 40) {
+      G.drained = true;
+      return;
+    }
+  }
+  // Cooldown & anti-stuck (sekali per frame, bukan per substep).
+  if (b.bumperCool > 0) b.bumperCool -= dt;
+  if (b.rampCool > 0) b.rampCool -= dt;
+  if (b.targetCool > 0) b.targetCool -= dt;
+  const sp = Math.hypot(b.vx, b.vy);
+  if (sp < CFG.ANTI_STUCK_SPEED) {
+    b.stuckT += dt;
+    if (b.stuckT > CFG.ANTI_STUCK_T) {
+      b.stuckT = 0;
+      b.vx += (Math.random() < 0.5 ? -1 : 1) * 90;
+      b.vy -= 260;
+      if (G.audio) G.audio.nudge();
+    }
+  } else {
+    b.stuckT = 0;
+  }
+  // Jejak bola untuk render (trail).
+  G.trail.push({ x: b.x, y: b.y });
+  if (G.trail.length > 14) G.trail.shift();
+}

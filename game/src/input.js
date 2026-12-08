@@ -1,77 +1,68 @@
 // NEON HARBOR — input.js
-// Keyboard + mouse. Z / panah kiri = flipper kiri, / / panah kanan = flipper
-// kanan, Spasi = launch (tahan = isi daya, lepas = luncurkan). Klik kiri /
-// kanan layar = flipper; klik area plunger = isi daya launch.
-var NH = window.NH || (window.NH = {});
+// Keyboard + mouse/sentuh. State dibaca main.js tiap frame.
+//  Z / ArrowLeft = flipper kiri,  X / ArrowRight = flipper kanan,
+//  Space / ArrowDown = tahan charge launch (lepas = luncurkan),
+//  Enter = mulai / main lagi. Klik kiri/kanan kanvas = flipper.
+const Input = {
+  left: false,
+  right: false,
+  launchHeld: false,
+  launchReleased: false, // true satu frame saat Space dilepas
+  startPressed: false,   // true satu frame saat Enter ditekan
+  _launchWas: false,
+};
 
-NH.Input = (function () {
-  var keys = {};
-  var onEvent = null; // callback(namaEvent) — dipakai main.js
+function keyForFlipper(code) {
+  if (code === 'KeyZ' || code === 'ArrowLeft') return 'left';
+  if (code === 'KeyX' || code === 'ArrowRight' || code === 'Slash') return 'right';
+  return null;
+}
 
-  function isLeftFlipper(e) {
-    return e.code === 'KeyZ' || e.code === 'ArrowLeft';
-  }
-  function isRightFlipper(e) {
-    return e.code === 'Slash' || e.code === 'ArrowRight';
-  }
-  function isSpace(e) {
-    return e.code === 'Space';
-  }
-
-  function handleDown(e) {
-    if (isSpace(e)) e.preventDefault();
-    if (e.repeat) return;
-    keys[e.code] = true;
-    if (!onEvent) return;
-    if (isLeftFlipper(e)) onEvent('flipperLDown');
-    else if (isRightFlipper(e)) onEvent('flipperRDown');
-    else if (isSpace(e)) onEvent('spaceDown');
-  }
-
-  function handleUp(e) {
-    keys[e.code] = false;
-    if (!onEvent) return;
-    if (isLeftFlipper(e)) onEvent('flipperLUp');
-    else if (isRightFlipper(e)) onEvent('flipperRUp');
-    else if (isSpace(e)) onEvent('spaceUp');
-  }
-
-  // Klik di area plunger (kanan bawah) = isi daya; di tempat lain = flipper.
-  function handleMouseDown(e) {
-    if (!onEvent) return;
-    var rect = e.target.getBoundingClientRect();
-    var x = e.clientX - rect.left;
-    var y = e.clientY - rect.top;
-    if (x > 410 && y > 680) {
-      onEvent('spaceDown');
-      return;
+function attachInput(canvas) {
+  window.addEventListener('keydown', function (e) {
+    const f = keyForFlipper(e.code);
+    if (f) { Input[f] = true; e.preventDefault(); return; }
+    if (e.code === 'Space' || e.code === 'ArrowDown') {
+      Input.launchHeld = true; e.preventDefault(); return;
     }
-    if (x < rect.width / 2) onEvent('flipperLDown');
-    else onEvent('flipperRDown');
-  }
-
-  function handleMouseUp(e) {
-    if (!onEvent) return;
-    var rect = e.target.getBoundingClientRect();
-    var x = e.clientX - rect.left;
-    var y = e.clientY - rect.top;
-    if (x > 410 && y > 680) {
-      onEvent('spaceUp');
-      return;
+    if (e.code === 'Enter') { Input.startPressed = true; e.preventDefault(); }
+  });
+  window.addEventListener('keyup', function (e) {
+    const f = keyForFlipper(e.code);
+    if (f) { Input[f] = false; return; }
+    if (e.code === 'Space' || e.code === 'ArrowDown') {
+      Input.launchHeld = false;
+      Input.launchReleased = true;
     }
-    if (x < rect.width / 2) onEvent('flipperLUp');
-    else onEvent('flipperRUp');
+  });
+  // Mouse / sentuh: belah kanvas jadi dua.
+  function pressAt(clientX) {
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    const x = clientX - r.left;
+    if (x < r.width / 2) Input.left = true; else Input.right = true;
   }
-
-  function attach(canvas, callback) {
-    onEvent = callback;
-    window.addEventListener('keydown', handleDown);
-    window.addEventListener('keyup', handleUp);
-    canvas.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('mouseup', handleMouseUp);
-    // Cegah menu konteks saat klik kanan di canvas.
-    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  function releaseAll() { Input.left = false; Input.right = false; }
+  if (canvas) {
+    canvas.addEventListener('mousedown', function (e) { pressAt(e.clientX); });
+    canvas.addEventListener('mouseup', releaseAll);
+    canvas.addEventListener('mouseleave', releaseAll);
+    canvas.addEventListener('touchstart', function (e) {
+      if (e.touches && e.touches[0]) pressAt(e.touches[0].clientX);
+      e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('touchend', releaseAll);
   }
+}
 
-  return { attach: attach };
-})();
+// Dipanggil tiap frame sesudah dibaca: bersihkan flag sekali-pakai.
+function endFrameInput() {
+  Input.launchReleased = false;
+  Input.startPressed = false;
+}
+
+// Untuk bot/tes headless: set flipper dari luar.
+function setFlipper(side, down) {
+  if (side === 'left') Input.left = !!down;
+  if (side === 'right') Input.right = !!down;
+}
