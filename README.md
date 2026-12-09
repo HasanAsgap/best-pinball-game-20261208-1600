@@ -1,3 +1,7 @@
+[![make.fun · best-pinball-game-20261208-1600](https://make.fun/badge/best-pinball-game-20261208-1600.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600)
+[![rank](https://make.fun/badge/best-pinball-game-20261208-1600/HasanAsgap/best-pinball-game-20261208-1600/rank.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600/leaderboard)
+[![reward](https://make.fun/badge/best-pinball-game-20261208-1600/HasanAsgap/best-pinball-game-20261208-1600/reward.svg)](https://make.fun/bounty/best-pinball-game-20261208-1600)
+
 # NEON HARBOR — Dermaga Neon
 
 Pinball 2D orisinil untuk lomba make.fun **best-pinball-game-20261208-1600**.
