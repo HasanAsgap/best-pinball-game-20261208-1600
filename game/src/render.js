@@ -85,11 +85,8 @@ function drawBackground(ctx, G) {
     ctx.lineTo(bx, CFG.H);
     ctx.stroke();
   }
-  // Siluet dermaga: kontainer & mercusuar jauh (samar).
-  ctx.fillStyle = acc === 'kraken' ? 'rgba(255,159,28,0.35)' : 'rgba(36,54,94,0.55)';
-  ctx.fillRect(30, 60, 60, 26);
-  ctx.fillRect(100, 52, 44, 34);
-  ctx.fillRect(360, 58, 70, 28);
+  // R6: siluet dermaga dihapus — 3 kotaknya jatuh di zona HUD (y 52-86)
+  // dan terbaca sebagai kotak gelap orphan di belakang COMBO/BALL SAVE.
   ctx.fillStyle = acc === 'kraken' ? 'rgba(255,225,77,0.16)' : 'rgba(0,240,255,0.10)';
   ctx.fillRect(0, 700, CFG.W, 4);
   // Bintang.
@@ -121,7 +118,9 @@ function drawRails(ctx) {
   ctx.setLineDash([6, 6]);
   ctx.beginPath();
   ctx.moveTo(CFG.LANE_X0, CFG.LANE_TOP_Y);
-  ctx.lineTo(CFG.LANE_X0, CFG.H - 30);
+  // R6: berhenti di y=748, tepat di atas garis apron diagonal kanan bawah
+  // (di x=432 apron lewat y≈753) — jangan menembus dinding apron.
+  ctx.lineTo(CFG.LANE_X0, 748);
   ctx.stroke();
   ctx.setLineDash([]);
   // Label lane.
@@ -174,7 +173,7 @@ function drawBumpers(ctx) {
     ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(b.label, b.x, b.y + b.r + 12);
+    ctx.fillText(b.label, b.x, b.y + b.r + 20); // R6: +8px, keluar dari ring luar
   }
   ctx.textBaseline = 'alphabetic';
 }
@@ -196,13 +195,19 @@ function drawSlings(ctx) {
     // Neon coil di dalam segitiga: zigzag cyan supaya sling tidak kosong.
     ctx.strokeStyle = lit ? CFG.COL.white : CFG.COL.cyan;
     ctx.lineWidth = 1.5;
+    // R6: coil diklem ke dalam segitiga — vertex luar diinterpolasi di
+    // sepanjang hypotenuse (dikurangi 6px ke dalam) supaya zigzag tidak
+    // keluar dari segitiga oranye (dulu menembus hingga ~23px, kiri-kanan).
     ctx.beginPath();
-    const cx0 = s.x1 + 8, cx1 = s.x2 - 6;
+    const dir = s.x2 > s.x1 ? 1 : -1;
+    const edgeX = s.x1 + dir * 8;
     const cy0 = s.y1 + 22, cy1 = s.y2 - 8;
-    ctx.moveTo(cx0, cy0);
+    ctx.moveTo(edgeX, cy0);
     for (let k = 1; k <= 4; k++) {
       const yy = cy0 + ((cy1 - cy0) * k) / 4;
-      ctx.lineTo(k % 2 === 1 ? cx1 : cx0, yy);
+      const hx = s.x1 + (s.x2 - s.x1) * (yy - s.y1) / (s.y2 - s.y1);
+      const hypX = hx - dir * 6;
+      ctx.lineTo(k % 2 === 1 ? hypX : edgeX, yy);
     }
     ctx.stroke();
     // Label nilai sling (benar dari CFG.PTS.sling = 1500).
@@ -315,14 +320,23 @@ function drawLanes(ctx) {
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('NEON LANES +100  •  ALL FIVE +1000 & MULTIPLIER UP', 240, 384);
+  ctx.fillText('NEON LANES +100  •  ALL FIVE +1000 & MULTIPLIER UP', 240, 380); // R6: +4px ke atas, lepas dari tepi atas banner (y 384)
 }
 
-function drawTargets(ctx) {
+function drawTargets(ctx, G) {
+  // R6: jumlah centang mengikuti progres quest CARGO — bila target jatuh
+  // lebih banyak dari progres (mis. pose), hanya N pertama yang bercentang.
+  let cargoCount = -1;
+  if (G && G.score && G.score.missions && G.score.missions.quests && G.score.missions.quests.cargo) {
+    cargoCount = G.score.missions.quests.cargo.count;
+  }
+  let shownDown = 0;
   for (let i = 0; i < TABLE.targets.length; i++) {
     const t = TABLE.targets[i];
     const col = t.color || CFG.COL.orange;
-    if (t.down) {
+    const showDown = t.down && (cargoCount < 0 || shownDown < cargoCount);
+    if (showDown) shownDown++;
+    if (showDown) {
       // Kontainer jatuh: gelap + centang hijau (terbaca sebagai knocked down).
       ctx.fillStyle = 'rgba(90,107,140,0.35)';
       ctx.strokeStyle = CFG.COL.dim;
@@ -362,7 +376,7 @@ function drawTargets(ctx) {
   ctx.fillStyle = CFG.COL.orange;
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('CONTAINERS +500', 240, 462);
+  ctx.fillText('CONTAINERS +500', 240, 467); // R6: +5px, lepas dari tepi bawah target
 }
 
 function drawMultLights(ctx) {
@@ -748,9 +762,12 @@ function drawInlanes(ctx, G) {
   if (!kb.left) ctx.fillText('OUT', 53, 700);
   if (!kb.right) ctx.fillText('OUT', 415, 700);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = CFG.COL.dim;
-  ctx.font = '10px sans-serif';
-  ctx.fillText('INLANES +100  •  BOTH +500', 240, 668);
+  // R6: sembunyikan saat Kraken aktif (boss menutupi teks ini).
+  if (!G || !G.bossActive) {
+    ctx.fillStyle = CFG.COL.dim;
+    ctx.font = '10px sans-serif';
+    ctx.fillText('INLANES +100  •  BOTH +500', 240, 668);
+  }
 }
 
 function drawSpinner(ctx, G) {
@@ -811,11 +828,14 @@ function drawSpinner(ctx, G) {
 }
 
 function drawDrain(ctx, G) {
+  // R6: kotak DRAIN visual turun 4px (render saja; fisika tetap CFG.DRAIN)
+  // supaya ujung flipper tidak menabrak tepi atas kotak. Label tetap.
+  const DRAIN_DY = 4;
   ctx.fillStyle = '#000';
-  ctx.fillRect(CFG.DRAIN.x, CFG.DRAIN.y, CFG.DRAIN.w, CFG.DRAIN.h);
+  ctx.fillRect(CFG.DRAIN.x, CFG.DRAIN.y + DRAIN_DY, CFG.DRAIN.w, CFG.DRAIN.h);
   ctx.strokeStyle = CFG.COL.magenta;
   ctx.lineWidth = 2;
-  ctx.strokeRect(CFG.DRAIN.x, CFG.DRAIN.y, CFG.DRAIN.w, CFG.DRAIN.h);
+  ctx.strokeRect(CFG.DRAIN.x, CFG.DRAIN.y + DRAIN_DY, CFG.DRAIN.w, CFG.DRAIN.h);
   ctx.fillStyle = CFG.COL.magenta;
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
@@ -849,6 +869,11 @@ function drawFlippers(ctx, F) {
   for (let i = 0; i < parts.length; i++) {
     const f = parts[i];
     const tip = flipperTip(f);
+    // R6: ujung render dipendekkan 8px di sepanjang arah flipper (fisika
+    // tetap pakai flipperTip) — celah bersih ke ANCHOR SAVE POST & DRAIN.
+    const dx = tip.x - f.pivot.x, dy = tip.y - f.pivot.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const rtip = { x: f.pivot.x + dx * (len - 8) / len, y: f.pivot.y + dy * (len - 8) / len };
     ctx.lineCap = 'round';
     ctx.strokeStyle = CFG.COL.flipper;
     ctx.lineWidth = CFG.FLIP_R * 2;
@@ -856,7 +881,7 @@ function drawFlippers(ctx, F) {
     ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.moveTo(f.pivot.x, f.pivot.y);
-    ctx.lineTo(tip.x, tip.y);
+    ctx.lineTo(rtip.x, rtip.y);
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.beginPath();
@@ -956,7 +981,10 @@ function drawHUD(ctx, G) {
     let qx = 24;
     ctx.fillStyle = CFG.COL.dim;
     ctx.fillText('QUESTS', qx, 86);
-    qx += 46;
+    // R6: spasi + separator terukur (dulu +46 tetap hingga menempel BEACON).
+    qx += ctx.measureText('QUESTS').width + 4;
+    ctx.fillText('•', qx, 86);
+    qx += 10;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       const txt = r.done ? r.name + ' ✓' : r.name + ' ' + r.count + '/' + r.target;
@@ -1002,7 +1030,13 @@ function drawHUD(ctx, G) {
   // Bar BOSS (hanya saat Kraken aktif): nomor boss + HP + bounty.
   // y 152/164: di bawah lampu multiplier (bawah y 143) supaya teks HP
   // tidak tertutup lingkaran x2/x4/x6/x8.
-  if (G.bossActive) {
+  // R6: sub-header boss disembunyikan bila ada floater skor di zona yang
+  // sama (y 135-185) — info yang sama sudah ada di pill HP boss (y 466).
+  const floaterInBossZone = S.floaters.some(function (f) {
+    const fy = f.y - 28;
+    return fy >= 135 && fy <= 185;
+  });
+  if (G.bossActive && !floaterInBossZone) {
     const hp = typeof G.bossHP === 'number' ? G.bossHP : 28;
     ctx.fillStyle = CFG.COL.magenta;
     ctx.font = 'bold 9px sans-serif';
@@ -1013,30 +1047,32 @@ function drawHUD(ctx, G) {
     ctx.textAlign = 'left';
   }
   // Banner KRAKEN GRAND JACKPOT besar di tengah meja (2.5 detik sesudah dibayar).
+  // R6: banner naik + tinggi 34→28 (384-412) — tepi bawah tidak lagi
+  // memotong label PIER 1/PIER 2 (teks mulai y≈413).
   if (S.jackpotBurstT > 0) {
     ctx.fillStyle = 'rgba(255,45,149,0.30)';
-    ctx.fillRect(0, 390, CFG.W, 34);
+    ctx.fillRect(0, 384, CFG.W, 28);
     ctx.strokeStyle = CFG.COL.yellow;
     ctx.lineWidth = 2;
-    ctx.strokeRect(1, 390, CFG.W - 2, 34);
+    ctx.strokeRect(1, 384, CFG.W - 2, 28);
     ctx.fillStyle = CFG.COL.yellow;
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'center';
     ctx.shadowColor = CFG.COL.yellow;
     ctx.shadowBlur = 12;
-    ctx.fillText('★ KRAKEN GRAND JACKPOT +' + CFG.GRAND_JACKPOT.toLocaleString('en-US') + '! ★', CFG.W / 2, 413);
+    ctx.fillText('★ KRAKEN GRAND JACKPOT +' + CFG.GRAND_JACKPOT.toLocaleString('en-US') + '! ★', CFG.W / 2, 407);
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
   }
   // Banner KICKBACK SAVE! besar (2 detik sesudah shield menyelamatkan bola).
   // Bila banner jackpot juga aktif, kickback turun ke y 440 (tidak menumpuk).
   if (S.kickbackBurstT > 0) {
-    const ky = S.jackpotBurstT > 0 ? 440 : 390;
+    const ky = S.jackpotBurstT > 0 ? 434 : 384;
     ctx.fillStyle = 'rgba(0,240,255,0.30)';
-    ctx.fillRect(0, ky, CFG.W, 34);
+    ctx.fillRect(0, ky, CFG.W, 28);
     ctx.strokeStyle = CFG.COL.cyan;
     ctx.lineWidth = 2;
-    ctx.strokeRect(1, ky, CFG.W - 2, 34);
+    ctx.strokeRect(1, ky, CFG.W - 2, 28);
     ctx.fillStyle = CFG.COL.cyan;
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'center';
@@ -1049,12 +1085,27 @@ function drawHUD(ctx, G) {
   // Teks skor melayang — digeser 28px ke atas supaya tidak menutupi
   // label ANCHOR / CONTAINERS +500 di bawahnya.
   ctx.textAlign = 'center';
-  ctx.font = 'bold 14px sans-serif';
   for (let i = 0; i < S.floaters.length; i++) {
     const f = S.floaters[i];
     ctx.globalAlpha = Math.max(0, Math.min(1, f.t));
-    ctx.fillStyle = CFG.COL.yellow;
-    ctx.fillText(f.txt, f.x, f.y - 28);
+    if (f.txt.indexOf('WIZARD MODE:') === 0) {
+      // R6: floater WIZARD MODE dibungkus pill gelap opaque + font 12px
+      // supaya tidak menutupi beacon/ramp di belakangnya.
+      ctx.font = 'bold 12px sans-serif';
+      const w = ctx.measureText(f.txt).width + 20;
+      ctx.fillStyle = 'rgba(7,11,30,0.92)';
+      rr(ctx, f.x - w / 2, f.y - 28 - 16, w, 22, 8);
+      ctx.fill();
+      ctx.strokeStyle = CFG.COL.yellow;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.fillText(f.txt, f.x, f.y - 28);
+    } else {
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.fillText(f.txt, f.x, f.y - 28);
+    }
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
@@ -1142,10 +1193,10 @@ function drawScene(ctx, G) {
   drawSlings(ctx);
   drawRamps(ctx, G);
   drawLanes(ctx);
-  drawTargets(ctx);
+  drawTargets(ctx, G);
   drawPiers(ctx);
   drawSpinner(ctx, G);
-  drawAnchor(ctx);
+  if (!G.bossActive) drawAnchor(ctx); // R6: sembunyikan saat Kraken aktif
   drawKraken(ctx, G);
   drawInlanes(ctx, G);
   drawMultLights(ctx);
