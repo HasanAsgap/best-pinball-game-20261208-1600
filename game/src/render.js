@@ -250,29 +250,35 @@ function drawFlippers(ctx, F) {
 }
 
 function drawBall(ctx, G) {
-  const b = G.ball;
-  if (!b) return;
-  // Jejak bola.
-  for (let i = 0; i < G.trail.length; i++) {
-    const p = G.trail[i];
-    const a = (i / Math.max(1, G.trail.length)) * 0.35;
-    ctx.globalAlpha = a;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, b.r * 0.6, 0, Math.PI * 2);
-    ctx.fillStyle = CFG.COL.cyan;
-    ctx.fill();
+  // Jejak bola utama.
+  const b0 = G.ball;
+  if (b0) {
+    for (let i = 0; i < G.trail.length; i++) {
+      const p = G.trail[i];
+      const a = (i / Math.max(1, G.trail.length)) * 0.35;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, b0.r * 0.6, 0, Math.PI * 2);
+      ctx.fillStyle = CFG.COL.cyan;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
-  glowCircle(ctx, b.x, b.y, b.r, CFG.COL.white, 0.5);
-  ctx.beginPath();
-  ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-  ctx.fillStyle = CFG.COL.ball;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = CFG.COL.cyan;
-  ctx.stroke();
+  // Semua bola di meja (1 normal, 2 saat multiball).
+  for (let i = 0; i < G.balls.length; i++) {
+    const b = G.balls[i];
+    glowCircle(ctx, b.x, b.y, b.r, i === 0 ? CFG.COL.white : CFG.COL.magenta, 0.5);
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = CFG.COL.ball;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = i === 0 ? CFG.COL.cyan : CFG.COL.magenta;
+    ctx.stroke();
+  }
   // Power launch (saat charging).
-  if (b.inPlunger && G.launchPower > 0) {
+  const b = G.ball;
+  if (b && b.inPlunger && G.launchPower > 0) {
     ctx.fillStyle = CFG.COL.orange;
     ctx.fillRect(CFG.LANE_X1 + 4, 700, 8, -90 * G.launchPower);
     ctx.strokeStyle = CFG.COL.orange;
@@ -305,6 +311,17 @@ function drawHUD(ctx, G) {
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('BALL ' + Math.max(0, S.ballsLeft) + '  •  BEST ' + S.maxOneBall, CFG.W - 24, 62);
+  // Banner MULTIBALL + jackpot (terlihat jelas di screenshot).
+  if (S.multiball) {
+    ctx.fillStyle = CFG.COL.green;
+    ctx.font = 'bold 17px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('MULTIBALL', 24, 86);
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.textAlign = 'right';
+    ctx.fillText('JACKPOT ' + S.jackpot, CFG.W - 24, 86);
+    ctx.textAlign = 'left';
+  }
   // Teks skor melayang.
   ctx.textAlign = 'center';
   ctx.font = 'bold 14px sans-serif';
@@ -334,6 +351,8 @@ function drawMenu(ctx, G) {
   ctx.font = 'bold 14px sans-serif';
   ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500', 240, 412);
   ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 5 seconds', 240, 434);
+  ctx.fillStyle = CFG.COL.green;
+  ctx.fillText('NEO lanes complete → MULTIBALL (2 balls, LIGHTHOUSE pays jackpot)', 240, 456);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '14px sans-serif';
   ctx.fillText('Z / ←  left flipper      X / →  right flipper', 240, 480);

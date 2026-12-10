@@ -4,7 +4,8 @@
 const G = {
   state: 'menu',
   time: 0,
-  ball: null,
+  ball: null,      // bola utama (balls[0]) — kompatibel API lama
+  balls: [],       // semua bola di meja (1 normal, 2 saat multiball)
   flippers: null,
   score: null,
   audio: AudioSys,
@@ -16,10 +17,25 @@ const G = {
 };
 
 function resetBallToPlunger() {
-  G.ball = makeBall(CFG.LANE_BALL_X, CFG.LANE_BALL_Y);
+  G.balls = [makeBall(CFG.LANE_BALL_X, CFG.LANE_BALL_Y)];
+  G.ball = G.balls[0];
   G.ball.inPlunger = true;
   G.trail = [];
   G.launchPower = 0;
+}
+
+// Multiball: bola kedua jatuh dari atas meja ke playfield.
+// Dipanggil dari tick saat skor meminta (NEO lengkap).
+function startMultiball() {
+  if (G.balls.length >= CFG.MULTIBALL_BALLS || G.state !== 'playing') return;
+  const b2 = makeBall(240, 140);
+  b2.inPlunger = false;
+  b2.vx = 60;
+  b2.vy = 120;
+  G.balls.push(b2);
+  G.score.beginMultiball();
+  G.score.floaters.push({ x: 240, y: 260, txt: 'MULTIBALL!', t: 1.6 });
+  if (G.audio) G.audio.ramp();
 }
 
 function startGame() {
@@ -45,6 +61,7 @@ function initGame() {
     G: G, CFG: CFG, TABLE: TABLE, Input: Input,
     state: function () {
       const b = G.ball;
+      const b2 = G.balls.length > 1 ? G.balls[1] : null;
       return {
         state: G.state,
         score: G.score.score,
@@ -57,6 +74,11 @@ function initGame() {
         ballX: b ? b.x : 0, ballY: b ? b.y : 0,
         ballVX: b ? b.vx : 0, ballVY: b ? b.vy : 0,
         inPlunger: b ? !!b.inPlunger : false,
+        balls: G.balls.length,
+        ball2X: b2 ? b2.x : 0, ball2Y: b2 ? b2.y : 0,
+        multiball: !!G.score.multiball,
+        multiballCount: G.score.multiballCount,
+        jackpot: G.score.jackpot,
       };
     },
     setFlipper: setFlipper,
@@ -155,6 +177,15 @@ function tick(dt) {
   }
   G.score.tick(dt);
   decayFlashes(dt);
+  // NEO lengkap meminta multiball -> luncurkan bola kedua.
+  if (G.score.multiballPending) {
+    G.score.multiballPending = false;
+    startMultiball();
+  }
+  // Multiball berakhir saat tinggal 1 bola di meja.
+  if (G.score.multiball && G.balls.length < 2) {
+    G.score.endMultiball();
+  }
   maybeReplunger();
   if (G.drained) handleDrain();
 }

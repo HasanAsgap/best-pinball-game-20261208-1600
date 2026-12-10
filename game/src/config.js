@@ -77,7 +77,12 @@ const CFG = {
     comboBonus: 1000,   // tiap 5 combo
     skillShot: 2000,
     outlaneSave: 250,
+    multiballStart: 2500, // N+E+O lengkap juga menyalakan MULTIBALL
+    jackpot: 5000,      // jackpot awal multiball (LIGHTHOUSE membayarnya)
+    jackpotBump: 250,   // tiap bumper saat multiball menaikkan jackpot
   },
+  // Multiball: 2 bola sekaligus saat NEO lengkap.
+  MULTIBALL_BALLS: 2,
   // Multiplier & progres
   MULT_STEPS: [1, 2, 3, 5],
   BALL_SAVE_T: 5,        // detik ball-save sesudah launch

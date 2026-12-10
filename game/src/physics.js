@@ -111,123 +111,140 @@ function inRect(x, y, rc) {
 }
 
 function stepPhysics(G, dt) {
-  const b = G.ball;
-  if (!b || G.state !== 'playing') return;
-  if (b.inPlunger) return; // bola di lane ditangani launch, bukan fisika bebas
-  const sub = CFG.SUBSTEPS;
-  const h = dt / sub;
-  for (let i = 0; i < sub; i++) {
-    b.prevX = b.x; b.prevY = b.y;
-    b.vy += CFG.GRAVITY * h;
-    b.x += b.vx * h;
-    b.y += b.vy * h;
-    clampSpeed(b);
-    // Belok lane: bola naik di ujung atas lane dibelokkan ke kiri (playfield).
-    if (b.x > CFG.LANE_X0 && b.y < CFG.LANE_TOP_Y + 80 && b.vy < 0) {
-      b.vx -= 1500 * h;
-    }
-    // Dinding luar + pemandu (segmen TABLE.walls).
-    for (let k = 0; k < TABLE.walls.length; k++) {
-      collideSeg(b, TABLE.walls[k], CFG.REST_WALL);
-    }
-    // Bumper: pantul + skor + lampu.
-    for (let k = 0; k < TABLE.bumpers.length; k++) {
-      const bp = TABLE.bumpers[k];
-      if (b.bumperCool <= 0 && collideCircle(b, bp.x, bp.y, bp.r, CFG.REST_BUMPER, 190)) {
-        bp.lit = 1; bp.flash = 0.35;
-        b.bumperCool = 0.12;
-        G.score.bumperHit(k);
-        if (G.audio) G.audio.bump();
+  if (!G.balls || G.balls.length === 0 || G.state !== 'playing') return;
+  const drained = [];
+  for (let bi = 0; bi < G.balls.length; bi++) {
+    const b = G.balls[bi];
+    if (b.inPlunger) continue; // bola di lane ditangani launch, bukan fisika bebas
+    const sub = CFG.SUBSTEPS;
+    const h = dt / sub;
+    let lost = false;
+    for (let i = 0; i < sub; i++) {
+      b.prevX = b.x; b.prevY = b.y;
+      b.vy += CFG.GRAVITY * h;
+      b.x += b.vx * h;
+      b.y += b.vy * h;
+      clampSpeed(b);
+      // Belok lane: bola naik di ujung atas lane dibelokkan ke kiri (playfield).
+      if (b.x > CFG.LANE_X0 && b.y < CFG.LANE_TOP_Y + 80 && b.vy < 0) {
+        b.vx -= 1500 * h;
       }
-    }
-    // Slingshot: pantul + skor.
-    for (let k = 0; k < TABLE.slings.length; k++) {
-      const sl = TABLE.slings[k];
-      if (collideSeg(b, sl, CFG.REST_SLING)) {
-        sl.flash = 0.3;
-        b.vx += (sl.side === 'L' ? 1 : -1) * 130;
-        b.vy -= 120;
-        G.score.slingHit(sl.side);
-        if (G.audio) G.audio.sling();
+      // Dinding luar + pemandu (segmen TABLE.walls).
+      for (let k = 0; k < TABLE.walls.length; k++) {
+        collideSeg(b, TABLE.walls[k], CFG.REST_WALL);
       }
-    }
-    // Flipper kiri & kanan.
-    if (collideFlipper(b, G.flippers.left)) {
-      if (G.audio) G.audio.flipHit();
-    }
-    if (collideFlipper(b, G.flippers.right)) {
-      if (G.audio) G.audio.flipHit();
-    }
-    // Ramp: sensor garis — bola melewati gate dari bawah ke atas.
-    if (b.rampCool <= 0) {
-      if (b.prevY > CFG.RAMPS.left.gateY && b.y <= CFG.RAMPS.left.gateY &&
-          b.x > CFG.RAMPS.left.x && b.x < CFG.RAMPS.left.x + CFG.RAMPS.left.w) {
-        b.rampCool = 0.6;
-        G.score.rampHit('left');
-        if (G.audio) G.audio.ramp();
-      } else if (b.prevY > CFG.RAMPS.right.gateY && b.y <= CFG.RAMPS.right.gateY &&
-          b.x > CFG.RAMPS.right.x && b.x < CFG.RAMPS.right.x + CFG.RAMPS.right.w) {
-        b.rampCool = 0.6;
-        G.score.rampHit('right');
-        if (G.audio) G.audio.ramp();
-      }
-    }
-    // Rollover lanes NEO: bola melintas di strip yang belum menyala.
-    if (b.laneCool <= 0) {
-      for (let k = 0; k < TABLE.lanes.length; k++) {
-        const ln = TABLE.lanes[k];
-        if (!ln.lit && inRect(b.x, b.y, { x: ln.x - b.r, y: ln.y - b.r, w: ln.w + b.r * 2, h: ln.h + b.r * 2 })) {
-          ln.lit = true;
-          b.laneCool = 0.25;
-          G.score.laneHit(k);
-          if (G.audio) G.audio.target();
-          break;
+      // Bumper: pantul + skor + lampu.
+      for (let k = 0; k < TABLE.bumpers.length; k++) {
+        const bp = TABLE.bumpers[k];
+        if (b.bumperCool <= 0 && collideCircle(b, bp.x, bp.y, bp.r, CFG.REST_BUMPER, 190)) {
+          bp.lit = 1; bp.flash = 0.35;
+          b.bumperCool = 0.12;
+          G.score.bumperHit(k);
+          if (G.audio) G.audio.bump();
         }
       }
-    }
-    // Drop target kontainer: bola menyentuh kotak yang masih berdiri.
-    if (b.targetCool <= 0) {
-      for (let k = 0; k < TABLE.targets.length; k++) {
-        const t = TABLE.targets[k];
-        if (!t.down && inRect(b.x, b.y, { x: t.x - b.r, y: t.y - b.r, w: t.w + b.r * 2, h: t.h + b.r * 2 })) {
-          t.down = true;
-          b.targetCool = 0.25;
-          b.vy = -Math.abs(b.vy) * 0.4 - 60;
-          G.score.targetHit(k);
-          if (G.audio) G.audio.target();
-          break;
+      // Slingshot: pantul + skor.
+      for (let k = 0; k < TABLE.slings.length; k++) {
+        const sl = TABLE.slings[k];
+        if (collideSeg(b, sl, CFG.REST_SLING)) {
+          sl.flash = 0.3;
+          b.vx += (sl.side === 'L' ? 1 : -1) * 130;
+          b.vy -= 120;
+          G.score.slingHit(sl.side);
+          if (G.audio) G.audio.sling();
         }
       }
+      // Flipper kiri & kanan.
+      if (collideFlipper(b, G.flippers.left)) {
+        if (G.audio) G.audio.flipHit();
+      }
+      if (collideFlipper(b, G.flippers.right)) {
+        if (G.audio) G.audio.flipHit();
+      }
+      // Ramp: sensor garis — bola melewati gate dari bawah ke atas.
+      if (b.rampCool <= 0) {
+        if (b.prevY > CFG.RAMPS.left.gateY && b.y <= CFG.RAMPS.left.gateY &&
+            b.x > CFG.RAMPS.left.x && b.x < CFG.RAMPS.left.x + CFG.RAMPS.left.w) {
+          b.rampCool = 0.6;
+          G.score.rampHit('left');
+          if (G.audio) G.audio.ramp();
+        } else if (b.prevY > CFG.RAMPS.right.gateY && b.y <= CFG.RAMPS.right.gateY &&
+            b.x > CFG.RAMPS.right.x && b.x < CFG.RAMPS.right.x + CFG.RAMPS.right.w) {
+          b.rampCool = 0.6;
+          G.score.rampHit('right');
+          if (G.audio) G.audio.ramp();
+        }
+      }
+      // Rollover lanes NEO: bola melintas di strip yang belum menyala.
+      if (b.laneCool <= 0) {
+        for (let k = 0; k < TABLE.lanes.length; k++) {
+          const ln = TABLE.lanes[k];
+          if (!ln.lit && inRect(b.x, b.y, { x: ln.x - b.r, y: ln.y - b.r, w: ln.w + b.r * 2, h: ln.h + b.r * 2 })) {
+            ln.lit = true;
+            b.laneCool = 0.25;
+            G.score.laneHit(k);
+            if (G.audio) G.audio.target();
+            break;
+          }
+        }
+      }
+      // Drop target kontainer: bola menyentuh kotak yang masih berdiri.
+      if (b.targetCool <= 0) {
+        for (let k = 0; k < TABLE.targets.length; k++) {
+          const t = TABLE.targets[k];
+          if (!t.down && inRect(b.x, b.y, { x: t.x - b.r, y: t.y - b.r, w: t.w + b.r * 2, h: t.h + b.r * 2 })) {
+            t.down = true;
+            b.targetCool = 0.25;
+            b.vy = -Math.abs(b.vy) * 0.4 - 60;
+            G.score.targetHit(k);
+            if (G.audio) G.audio.target();
+            break;
+          }
+        }
+      }
+      // Drain: bola ini masuk lubang bawah (multiball: bola lain tetap main).
+      if (inRect(b.x, b.y, CFG.DRAIN)) {
+        lost = true;
+        break;
+      }
+      // Bola keluar batas (pengaman): anggap hilang seperti drain.
+      if (b.y > CFG.H + 40 || b.x < -40 || b.x > CFG.W + 40) {
+        lost = true;
+        break;
+      }
     }
-    // Drain: bola masuk lubang bawah.
-    if (inRect(b.x, b.y, CFG.DRAIN)) {
-      G.drained = true;
-      return;
+    if (lost) {
+      drained.push(b);
+      continue;
     }
-    // Bola keluar batas (pengaman): kembalikan ke tengah.
-    if (b.y > CFG.H + 40 || b.x < -40 || b.x > CFG.W + 40) {
-      G.drained = true;
-      return;
-    }
-  }
-  // Cooldown & anti-stuck (sekali per frame, bukan per substep).
-  if (b.bumperCool > 0) b.bumperCool -= dt;
-  if (b.rampCool > 0) b.rampCool -= dt;
-  if (b.targetCool > 0) b.targetCool -= dt;
-  if (b.laneCool > 0) b.laneCool -= dt;
-  const sp = Math.hypot(b.vx, b.vy);
-  if (sp < CFG.ANTI_STUCK_SPEED) {
-    b.stuckT += dt;
-    if (b.stuckT > CFG.ANTI_STUCK_T) {
+    // Cooldown & anti-stuck (sekali per frame, per bola).
+    if (b.bumperCool > 0) b.bumperCool -= dt;
+    if (b.rampCool > 0) b.rampCool -= dt;
+    if (b.targetCool > 0) b.targetCool -= dt;
+    if (b.laneCool > 0) b.laneCool -= dt;
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp < CFG.ANTI_STUCK_SPEED) {
+      b.stuckT += dt;
+      if (b.stuckT > CFG.ANTI_STUCK_T) {
+        b.stuckT = 0;
+        b.vx += (Math.random() < 0.5 ? -1 : 1) * 90;
+        b.vy -= 260;
+        if (G.audio) G.audio.nudge();
+      }
+    } else {
       b.stuckT = 0;
-      b.vx += (Math.random() < 0.5 ? -1 : 1) * 90;
-      b.vy -= 260;
-      if (G.audio) G.audio.nudge();
     }
-  } else {
-    b.stuckT = 0;
   }
-  // Jejak bola untuk render (trail).
-  G.trail.push({ x: b.x, y: b.y });
-  if (G.trail.length > 14) G.trail.shift();
+  // Keluarkan bola yang drain; bila tidak ada bola tersisa, drain penuh.
+  if (drained.length > 0) {
+    G.balls = G.balls.filter(function (bb) { return drained.indexOf(bb) === -1; });
+    G.ball = G.balls[0] || null;
+    if (G.balls.length === 0) G.drained = true;
+  }
+  // Jejak bola utama untuk render (trail).
+  const pb = G.ball;
+  if (pb && !pb.inPlunger) {
+    G.trail.push({ x: pb.x, y: pb.y });
+    if (G.trail.length > 14) G.trail.shift();
+  }
 }

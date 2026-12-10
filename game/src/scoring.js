@@ -22,6 +22,11 @@ function newScore() {
     lastGain: 0,
     lastWhy: '',
     floaters: [],   // teks skor melayang {x,y,txt,t}
+    // Multiball: NEO lengkap menyalakan mode 2 bola; LIGHTHOUSE membayar jackpot.
+    multiball: false,
+    multiballPending: false,
+    multiballCount: 0,
+    jackpot: CFG.PTS.jackpot,
   };
   S.mult = function () { return CFG.MULT_STEPS[S.multIdx]; };
   S.add = function (base, why, x, y) {
@@ -44,6 +49,8 @@ function newScore() {
     const bp = TABLE.bumpers[i];
     S.add(CFG.PTS.bumper, 'BUMPER', bp.x, bp.y - 26);
     S.bumpCombo();
+    // Saat multiball, tiap bumper menaikkan jackpot.
+    if (S.multiball) S.jackpot += CFG.PTS.jackpotBump;
   };
   S.slingHit = function (side) {
     const sl = side === 'L' ? TABLE.slings[0] : TABLE.slings[1];
@@ -59,6 +66,12 @@ function newScore() {
     if (which === 'right' && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
       S.add(CFG.PTS.skillShot, 'SKILL SHOT!', rp.x + rp.w / 2, rp.y - 10);
+    }
+    // Jackpot: saat multiball, ramp LIGHTHOUSE membayar jackpot berjalan.
+    if (which === 'left' && S.multiball) {
+      const jp = S.jackpot;
+      S.add(jp, 'JACKPOT!', rp.x + rp.w / 2, rp.y - 10);
+      S.jackpot = CFG.PTS.jackpot;
     }
     if (which === 'left') S.rampL = true; else S.rampR = true;
     if (S.rampL && S.rampR) {
@@ -87,7 +100,30 @@ function newScore() {
       resetLanes();
       S.add(CFG.PTS.laneBonus, 'NEO BONUS!', 240, 330);
       S.multUp();
+      // NEO lengkap menyalakan MULTIBALL (bila belum aktif).
+      S.requestMultiball();
     }
+  };
+  // Minta multiball: main.js melihat flag ini dan meluncurkan bola kedua.
+  // Bonus start diberikan di sini (event skor); bola kedua lahir di main.js.
+  S.requestMultiball = function () {
+    if (S.multiball || S.multiballPending) return;
+    S.multiballPending = true;
+    S.add(CFG.PTS.multiballStart, 'MULTIBALL!', 240, 200);
+    S.floaters.push({ x: 240, y: 230, txt: '2 BALLS — LIGHTHOUSE PAYS JACKPOT', t: 1.8 });
+  };
+  // Dipanggil main.js saat bola kedua resmi masuk meja.
+  S.beginMultiball = function () {
+    S.multiball = true;
+    S.multiballPending = false;
+    S.multiballCount += 1;
+    S.jackpot = CFG.PTS.jackpot;
+  };
+  // Multiball berakhir saat tinggal 1 bola (atau bola habis / launch baru).
+  S.endMultiball = function () {
+    S.multiball = false;
+    S.multiballPending = false;
+    S.jackpot = CFG.PTS.jackpot;
   };
   S.multUp = function () {
     if (S.multIdx < CFG.MULT_STEPS.length - 1) {
@@ -113,6 +149,7 @@ function newScore() {
     S.syncLights();
     resetTargets();
     resetLanes();
+    S.endMultiball();
   };
   // Dipanggil saat bola masuk drain. Kembalikan 'saved' | 'lost' | 'over'.
   S.onDrain = function () {
@@ -130,6 +167,7 @@ function newScore() {
     S.syncLights();
     resetTargets();
     resetLanes();
+    S.endMultiball();
     return S.ballsLeft <= 0 ? 'over' : 'lost';
   };
   S.tick = function (dt) {
