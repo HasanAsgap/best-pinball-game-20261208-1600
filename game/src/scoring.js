@@ -9,7 +9,7 @@
 //  plus 1 EXTRA BALL (maks 3 per game).
 //  Lapisan 5 (spinner): roda putar +100 per putaran, bonus +500 tiap 10 putaran.
 //  Multiball: 3 bola; LIGHTHOUSE membayar jackpot.
-// Multiplier: x1 -> x2 -> x3 -> x5. Lampu tangga di TABLE mengikuti.
+// Multiplier: x1 -> x2 -> x4 -> x6 -> x8. Lampu tangga di TABLE mengikuti.
 function newScore() {
   const S = {
     score: 0,
@@ -21,6 +21,7 @@ function newScore() {
     // TIDAK berubah saat extra ball (jadi HUD tidak pernah menunjukkan BALL 4).
     ballNo: 1,
     jackpotBurstT: 0, // detik tersisa banner GRAND JACKPOT besar di tengah meja
+    kickbackBurstT: 0, // detik tersisa banner KICKBACK SAVE! besar di tengah meja
     ballSaveT: 0,
     launchT: 99,
     skillDone: false,
@@ -40,7 +41,7 @@ function newScore() {
     extraBalls: 0,
     // Spinner: hitungan putaran (tiap 10 putaran = bonus +500).
     spinnerHits: 0,
-    // Grand jackpot: LIGHTHOUSE saat wizard membayar 250.000 (sekali per wizard).
+    // Grand jackpot: LIGHTHOUSE saat wizard membayar 750.000 (sekali per wizard).
     grandJackpotPaid: false,
     // Inlanes: kedua inlane menyala = bonus +500.
     inlanesLit: 0,
@@ -95,6 +96,28 @@ function newScore() {
       S.floaters.push({ x: 240, y: 470, txt: 'SPINNER BONUS +500', t: 1.6 });
     }
   };
+  // KICKBACK SAVE: bola masuk outlane saat shield aktif -> +25.000 flat
+  // (tanpa pengali supaya angkanya persis), banner besar, shield terpakai.
+  // Dipanggil physics.js; bola sudah ditendang ke atas oleh physics.
+  S.kickbackSave = function (side) {
+    if (side === 'L' && !TABLE.kickback.left) return false;
+    if (side === 'R' && !TABLE.kickback.right) return false;
+    if (side === 'L') TABLE.kickback.left = false; else TABLE.kickback.right = false;
+    S.kickbackBurstT = 2.0;
+    S.score += CFG.PTS.kickbackSave;
+    S.oneBall += CFG.PTS.kickbackSave;
+    S.lastGain = CFG.PTS.kickbackSave;
+    S.lastWhy = 'KICKBACK SAVE';
+    S.floaters.push({ x: 240, y: 420, txt: 'KICKBACK SAVE! +25,000', t: 2.0 });
+    return true;
+  };
+  // Isi ulang satu shield yang kosong (kiri dulu, lalu kanan).
+  // Dipanggil saat kedua inlane menyala sekaligus, atau saat skill shot.
+  S.rechargeKickback = function () {
+    if (!TABLE.kickback.left) { TABLE.kickback.left = true; return true; }
+    if (!TABLE.kickback.right) { TABLE.kickback.right = true; return true; }
+    return false;
+  };
   // Inlane: +100 per inlane menyala; keduanya menyala = bonus +500.
   S.inlaneHit = function (i) {
     const ln = TABLE.inlanes[i];
@@ -106,6 +129,7 @@ function newScore() {
       S.inlanesLit = 0;
       S.add(CFG.PTS.inlaneBonus, 'INLANES BONUS!', 240, 640);
       S.multUp();
+      S.rechargeKickback();
     }
   };
   // Extra ball: +1 bola tersisa (maks EXTRA_BALL_MAX per game).
@@ -126,6 +150,7 @@ function newScore() {
     if (which === 'right' && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
       S.add(CFG.PTS.skillShot, 'SKILL SHOT!', rp.x + rp.w / 2, rp.y - 10);
+      S.rechargeKickback();
     }
     // Jackpot: saat multiball, ramp LIGHTHOUSE membayar jackpot berjalan.
     if (which === 'left' && S.multiball) {
@@ -134,8 +159,8 @@ function newScore() {
       S.tally.jackpot += jp;
       S.jackpot = CFG.PTS.jackpot;
     }
-    // GRAND JACKPOT 250.000: LIGHTHOUSE saat wizard aktif (sekali per wizard),
-    // dibayar flat tanpa pengali supaya angkanya persis 250.000.
+    // GRAND JACKPOT 750.000: LIGHTHOUSE saat wizard aktif (sekali per wizard),
+    // dibayar flat tanpa pengali supaya angkanya persis 750.000.
     if (which === 'left' && S.multiball && S.missions && S.missions.wizard && !S.grandJackpotPaid) {
       S.grandJackpotPaid = true;
       S.jackpotBurstT = 2.5;
@@ -144,7 +169,7 @@ function newScore() {
       S.lastGain = CFG.PTS.grandJackpot;
       S.lastWhy = 'GRAND JACKPOT';
       S.tally.jackpot += CFG.PTS.grandJackpot;
-      S.floaters.push({ x: 240, y: 180, txt: 'GRAND JACKPOT +250,000!', t: 2.2 });
+      S.floaters.push({ x: 240, y: 180, txt: 'GRAND JACKPOT +750,000!', t: 2.2 });
     }
     // Quest BEACON: ramp LIGHTHOUSE 3x.
     if (which === 'left' && S.missions) S.missions.progress('beacon');
@@ -175,6 +200,7 @@ function newScore() {
     if (ln.skill && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
       S.add(CFG.PTS.skillShot, 'SKILL SHOT!', ln.x + ln.w / 2, ln.y - 10);
+      S.rechargeKickback();
     }
     let lit = 0;
     for (let k = 0; k < TABLE.lanes.length; k++) if (TABLE.lanes[k].lit) lit++;
@@ -218,11 +244,12 @@ function newScore() {
     }
   };
   S.syncLights = function () {
-    // Lampu x2 menyala bila mult>=2, x3 bila >=3, x5 bila 5.
+    // Lampu x2 menyala bila mult>=2, x4 bila >=4, x6 bila >=6, x8 bila 8.
     const m = S.mult();
     TABLE.multLights[0].lit = m >= 2;
-    TABLE.multLights[1].lit = m >= 3;
-    TABLE.multLights[2].lit = m >= 5;
+    TABLE.multLights[1].lit = m >= 4;
+    TABLE.multLights[2].lit = m >= 6;
+    TABLE.multLights[3].lit = m >= 8;
   };
   S.onLaunch = function () {
     S.ballSaveT = CFG.BALL_SAVE_T;
@@ -269,6 +296,7 @@ function newScore() {
   S.tick = function (dt) {
     if (S.ballSaveT > 0) S.ballSaveT -= dt;
     if (S.jackpotBurstT > 0) S.jackpotBurstT -= dt;
+    if (S.kickbackBurstT > 0) S.kickbackBurstT -= dt;
     S.launchT += dt;
     if (S.missions) S.missions.tick(dt);
     for (let i = S.floaters.length - 1; i >= 0; i--) {

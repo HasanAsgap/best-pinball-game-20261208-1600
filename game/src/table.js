@@ -59,12 +59,17 @@ const TABLE = {
   ramps: CFG.RAMPS,
   // Spinner — roda putar (sudut lengan + kecepatan putar, radian/detik).
   spinner: { x: CFG.SPINNER.x, y: CFG.SPINNER.y, r: CFG.SPINNER.r, angle: 0, spin: 0 },
-  // Lampu tangga multiplier (x2 / x3 / x5) di atas meja.
+  // Lampu tangga multiplier (x2 / x4 / x6 / x8) di atas meja.
   multLights: [
-    { label: 'x2', x: 196, y: 130, lit: false },
-    { label: 'x3', x: 240, y: 124, lit: false },
-    { label: 'x5', x: 284, y: 130, lit: false },
+    { label: 'x2', x: 182, y: 130, lit: false },
+    { label: 'x4', x: 222, y: 124, lit: false },
+    { label: 'x6', x: 258, y: 124, lit: false },
+    { label: 'x8', x: 298, y: 130, lit: false },
   ],
+  // KICKBACK laser shields di outlane (kiri cyan, kanan amber).
+  // Aktif = menyelamatkan bola dari drain (sekali pakai, recharge via
+  // inlane ganda atau skill shot). State per game, bukan per bola.
+  kickback: { left: true, right: true },
 };
 
 // Kembalikan semua drop target ke posisi berdiri.
@@ -80,6 +85,12 @@ function resetLanes() {
 // Padamkan semua inlane.
 function resetInlanes() {
   for (let i = 0; i < TABLE.inlanes.length; i++) TABLE.inlanes[i].lit = false;
+}
+
+// Isi ulang kedua KICKBACK shield (awal game / game baru).
+function resetKickback() {
+  TABLE.kickback.left = true;
+  TABLE.kickback.right = true;
 }
 
 // Padamkan semua lampu bumper & slingshot; hentikan spinner.

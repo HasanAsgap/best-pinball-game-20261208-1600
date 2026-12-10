@@ -81,7 +81,7 @@ const CFG = {
   // Skor (poin dasar, sebelum multiplier)
   PTS: {
     bumper: 100,
-    sling: 100,
+    sling: 1500,
     ramp: 1000,
     target: 500,
     lane: 100,          // tiap lane NEON yang menyala
@@ -89,6 +89,7 @@ const CFG = {
     comboBonus: 1000,   // tiap 5 combo
     skillShot: 2000,
     outlaneSave: 250,
+    kickbackSave: 25000, // KICKBACK shield menyelamatkan bola dari outlane (flat)
     multiballStart: 2500, // N+E+O lengkap juga menyalakan MULTIBALL
     jackpot: 5000,      // jackpot awal multiball (LIGHTHOUSE membayarnya)
     jackpotBump: 250,   // tiap bumper saat multiball menaikkan jackpot
@@ -97,10 +98,10 @@ const CFG = {
     spinnerBonus: 500,  // tiap 10 putaran spinner
     inlane: 100,        // tiap inlane menyala
     inlaneBonus: 500,   // kedua inlane menyala
-    grandJackpot: 250000, // LIGHTHOUSE saat wizard: GRAND JACKPOT (flat, tanpa pengali)
+    grandJackpot: 750000, // LIGHTHOUSE saat wizard: KRAKEN GRAND JACKPOT (flat, tanpa pengali)
   },
-  // Grand jackpot: LIGHTHOUSE ramp saat wizard aktif membayar 250.000 flat.
-  GRAND_JACKPOT: 250000,
+  // Grand jackpot: LIGHTHOUSE ramp saat wizard aktif membayar 750.000 flat.
+  GRAND_JACKPOT: 750000,
   // Spinner: roda putar di tengah meja bawah — bola yang menyentuhnya
   // memutar roda (+100 per putaran) dan mendapat tendangan tangensial.
   SPINNER: { x: 240, y: 500, r: 20 },
@@ -113,7 +114,7 @@ const CFG = {
   // Multiball: 3 bola sekaligus saat NEON lengkap.
   MULTIBALL_BALLS: 3,
   // Multiplier & progres
-  MULT_STEPS: [1, 2, 3, 5],
+  MULT_STEPS: [1, 2, 4, 6, 8],
   BALL_SAVE_T: 12,       // detik ball-save sesudah launch (naik dari 5)
   BALLS_PER_GAME: 3,
   SKILL_WINDOW_T: 6,     // detik sesudah launch untuk skill shot

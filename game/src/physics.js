@@ -7,7 +7,7 @@ function makeBall(x, y) {
   return {
     x: x, y: y, vx: 0, vy: 0, r: CFG.BALL_R,
     inPlunger: true, stuckT: 0, prevX: x, prevY: y,
-    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0, spinnerCool: 0, inlaneCool: 0,
+    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0, spinnerCool: 0, inlaneCool: 0, slingCool: 0,
     trail: [], // jejak gerak bola ini (14 frame, digambar render)
   };
 }
@@ -144,13 +144,15 @@ function stepPhysics(G, dt) {
           if (G.audio) G.audio.bump();
         }
       }
-      // Slingshot: pantul + skor.
+      // Slingshot: pantul + skor. Cooldown per bola (0.15 detik) supaya
+      // bola yang menempel di sling tidak memanen +1,500 tiap substep.
       for (let k = 0; k < TABLE.slings.length; k++) {
         const sl = TABLE.slings[k];
-        if (collideSeg(b, sl, CFG.REST_SLING)) {
+        if (b.slingCool <= 0 && collideSeg(b, sl, CFG.REST_SLING)) {
           sl.flash = 0.3;
           b.vx += (sl.side === 'L' ? 1 : -1) * 130;
           b.vy -= 120;
+          b.slingCool = 0.15;
           G.score.slingHit(sl.side);
           if (G.audio) G.audio.sling();
         }
@@ -241,6 +243,26 @@ function stepPhysics(G, dt) {
           }
         }
       }
+      // KICKBACK laser shield: bola masuk outlane saat shield aktif ->
+      // ditembak ke atas (bukan drain), +25.000 flat, shield terpakai.
+      // CATATAN: vy = -900 px/detik (bukan -15 — di mesin ini gravitasi
+      // 1250 px/detik^2, vy -15 akan jatuh kembali dalam ~12 ms dan
+      // TIDAK menyelamatkan bola sama sekali).
+      if (TABLE.kickback.left && inRect(b.x, b.y, CFG.OUT_L)) {
+        b.y = CFG.OUT_L.y - 10;
+        b.x = Math.min(b.x + 24, CFG.OUT_L.x + CFG.OUT_L.w);
+        b.vx = 160; b.vy = -900;
+        b.prevX = b.x; b.prevY = b.y + 20;
+        G.score.kickbackSave('L');
+        if (G.audio) G.audio.ramp();
+      } else if (TABLE.kickback.right && inRect(b.x, b.y, CFG.OUT_R)) {
+        b.y = CFG.OUT_R.y - 10;
+        b.x = Math.max(b.x - 24, CFG.OUT_R.x);
+        b.vx = -160; b.vy = -900;
+        b.prevX = b.x; b.prevY = b.y + 20;
+        G.score.kickbackSave('R');
+        if (G.audio) G.audio.ramp();
+      }
       // Drain: bola ini masuk lubang bawah (multiball: bola lain tetap main).
       if (inRect(b.x, b.y, CFG.DRAIN)) {
         lost = true;
@@ -263,6 +285,7 @@ function stepPhysics(G, dt) {
     if (b.laneCool > 0) b.laneCool -= dt;
     if (b.spinnerCool > 0) b.spinnerCool -= dt;
     if (b.inlaneCool > 0) b.inlaneCool -= dt;
+    if (b.slingCool > 0) b.slingCool -= dt;
     const sp = Math.hypot(b.vx, b.vy);
     if (sp < CFG.ANTI_STUCK_SPEED) {
       b.stuckT += dt;

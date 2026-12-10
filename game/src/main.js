@@ -51,9 +51,16 @@ function startGame() {
   G.score = newScore();
   resetLights();
   resetTargets();
+  resetKickback();
   resetBallToPlunger();
   G.state = 'playing';
   G.drained = false;
+  G.bossActive = false;
+  G.bossHP = 100;
+  G.bossPhase = 1;
+  G.chapter = null;
+  G.accent = null;
+  G.lockLit = false;
 }
 
 function initGame() {
@@ -109,6 +116,14 @@ function initGame() {
         wizardT: G.score.missions ? Math.max(0, G.score.missions.wizardT) : 0,
         wizardCount: G.score.missions ? G.score.missions.wizardCount : 0,
         grandJackpotPaid: !!G.score.grandJackpotPaid,
+        kickbackBurstT: G.score.kickbackBurstT,
+        kickbackL: !!TABLE.kickback.left,
+        kickbackR: !!TABLE.kickback.right,
+        bossActive: !!G.bossActive,
+        bossHP: G.bossHP || 0,
+        bossPhase: G.bossPhase || 1,
+        chapter: G.chapter || null,
+        accent: G.accent || null,
         inlanesLit: G.score.inlanesLit,
         drainTally: G.score.drainTally,
       };
@@ -173,6 +188,9 @@ function handleDrain() {
 }
 
 function tick(dt) {
+  // G.frozen: bekukan simulasi (pose/screenshot) — render tetap jalan,
+  // bola tidak jatuh/drain saat screenshot diambil.
+  if (G.frozen) return;
   G.time += dt;
   if (G.state === 'menu') {
     // Bola demo diam di flipper kiri (menarik untuk screenshot).

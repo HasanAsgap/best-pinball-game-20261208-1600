@@ -16,10 +16,11 @@ in code, all sounds are synthesized with WebAudio.
 
 ## Table rules — one table, six scoring layers
 
-1. **Reactive:** 3 pop bumpers + 2 slingshots, +100 per hit, lamps light up.
+1. **Reactive:** 3 pop bumpers +100 per hit, 2 slingshots +1,500 per hit,
+   lamps light up.
 2. **Aimed:** LIGHTHOUSE ramp +1000, SKILL SHOT ramp +1000, 5 containers
-   +500 each (all five down: bonus +2500) — completing a layer raises the
-   multiplier x1 → x2 → x3 → x5, with multiplier step lamps on the table.
+   +500 each (all five down: multiplier up) — completing a layer raises the
+   multiplier x1 → x2 → x4 → x6 → x8, with multiplier step lamps on the table.
 3. **Skill:** consecutive COMBO (+1000 every 5 combo), 12-second ball-save
    after launch, skill shot +2000 when the right ramp is the first hit.
    Inlanes above the flippers +100 each; both lit = +500 INLANES BONUS.
@@ -34,14 +35,18 @@ in code, all sounds are synthesized with WebAudio.
    (spin the spinner 10x), ANCHOR (hit all 3 bumpers). Each quest pays
    +5000. Completing all five starts WIZARD MODE "HARBOUR LIGHT" for
    30 seconds: ALL scores doubled (x2) + 1 EXTRA BALL (max 3 per game).
-   During the wizard, the LIGHTHOUSE ramp pays the GRAND JACKPOT of
-   250,000 (once per wizard). When a ball drains, the game-over screen
+   During the wizard, the LIGHTHOUSE ramp pays the KRAKEN GRAND JACKPOT of
+   750,000 (once per wizard). When a ball drains, the game-over screen
    shows the last ball's bonus breakdown (quests / jackpot / combo /
    multiball).
 
-3 balls per game (plus extra balls earned in wizard mode). A big neon
-anchor centerpiece fills the lower mid-table; inlanes and outlanes sit
-above the flippers.
+3 balls per game (plus extra balls earned in wizard mode). The ABYSSAL
+KRAKEN BOSS guards the lower mid-table (HP bar, animated eyes, pulsing
+core, 4 neon tentacles); outlane KICKBACK laser shields save a drained
+ball for +25,000 (recharged by lighting both inlanes or a skill shot);
+the ANCHOR SAVE POST ring lights above the drain during ball-save and
+multiball. PIER 1 night-market stalls (SATE / KOPI / SEAFOOD) and the
+PIER 2 cargo crane fill the table sides.
 
 ## Run locally
 
