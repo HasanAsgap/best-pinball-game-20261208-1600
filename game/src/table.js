@@ -51,13 +51,19 @@ const TABLE = {
   targets: CFG.TARGETS.map(function (t) {
     return { x: t.x, y: t.y, w: t.w, h: t.h, n: t.n, down: false };
   }),
+  // Inlane rollover — salinan CFG + status menyala.
+  inlanes: CFG.INLANES.map(function (l) {
+    return { x: l.x, y: l.y, w: l.w, h: l.h, label: l.label, lit: false };
+  }),
   // Ramp (sensor) — dari CFG.
   ramps: CFG.RAMPS,
+  // Spinner — roda putar (sudut lengan + kecepatan putar, radian/detik).
+  spinner: { x: CFG.SPINNER.x, y: CFG.SPINNER.y, r: CFG.SPINNER.r, angle: 0, spin: 0 },
   // Lampu tangga multiplier (x2 / x3 / x5) di atas meja.
   multLights: [
-    { label: 'x2', x: 196, y: 118, lit: false },
-    { label: 'x3', x: 240, y: 112, lit: false },
-    { label: 'x5', x: 284, y: 118, lit: false },
+    { label: 'x2', x: 196, y: 130, lit: false },
+    { label: 'x3', x: 240, y: 124, lit: false },
+    { label: 'x5', x: 284, y: 130, lit: false },
   ],
 };
 
@@ -71,15 +77,22 @@ function resetLanes() {
   for (let i = 0; i < TABLE.lanes.length; i++) TABLE.lanes[i].lit = false;
 }
 
-// Padamkan semua lampu bumper & slingshot.
+// Padamkan semua inlane.
+function resetInlanes() {
+  for (let i = 0; i < TABLE.inlanes.length; i++) TABLE.inlanes[i].lit = false;
+}
+
+// Padamkan semua lampu bumper & slingshot; hentikan spinner.
 function resetLights() {
   for (let i = 0; i < TABLE.bumpers.length; i++) {
     TABLE.bumpers[i].lit = 0; TABLE.bumpers[i].flash = 0;
   }
   for (let i = 0; i < TABLE.slings.length; i++) TABLE.slings[i].flash = 0;
+  TABLE.spinner.angle = 0;
+  TABLE.spinner.spin = 0;
 }
 
-// Turunkan intensitas kilat tiap frame (dt detik).
+// Turunkan intensitas kilat tiap frame (dt detik); putar & redam spinner.
 function decayFlashes(dt) {
   for (let i = 0; i < TABLE.bumpers.length; i++) {
     if (TABLE.bumpers[i].flash > 0) TABLE.bumpers[i].flash -= dt;
@@ -87,4 +100,9 @@ function decayFlashes(dt) {
   for (let i = 0; i < TABLE.slings.length; i++) {
     if (TABLE.slings[i].flash > 0) TABLE.slings[i].flash -= dt;
   }
+  const sp = TABLE.spinner;
+  sp.angle += sp.spin * dt;
+  // Redam putaran (eksponensial) sampai berhenti.
+  sp.spin *= Math.max(0, 1 - 1.8 * dt);
+  if (Math.abs(sp.spin) < 0.05) sp.spin = 0;
 }

@@ -3,17 +3,21 @@
 // Tidak menyentuh fisika/meja. scoring.js memanggil hook-nya;
 // S.add menggandakan skor saat wizard aktif.
 //
-// 3 quest bernama (tema pelabuhan), progres bertahan satu game penuh:
+// 5 quest bernama (tema pelabuhan), progres bertahan satu game penuh:
 //   BEACON — tembak ramp LIGHTHOUSE 3x
-//   CARGO  — jatuhkan 3 kontainer drop target (sekali penuh)
+//   CARGO  — jatuhkan 5 kontainer drop target (sekali penuh)
 //   STORM  — lengkapi NEO lanes 2x
-// Tiap quest selesai = +5000. Ketiganya selesai -> WIZARD MODE aktif
-// 30 detik, SEMUA skor digandakan (x2). Sesudah wizard berakhir,
-// quest di-reset supaya bisa diraih lagi.
+//   KRAKEN — putar spinner 10x
+//   ANCHOR — pukul ketiga bumper (A / B / ANCHOR)
+// Tiap quest selesai = +5000. Kelimanya selesai -> WIZARD MODE aktif
+// 30 detik, SEMUA skor digandakan (x2) + 1 EXTRA BALL. Sesudah wizard
+// berakhir, quest di-reset supaya bisa diraih lagi.
 const QUEST_DEFS = [
   { id: 'beacon', name: 'BEACON', target: 3, desc: 'LIGHTHOUSE ramp x3' },
-  { id: 'cargo', name: 'CARGO', target: 3, desc: 'Drop all 3 containers' },
+  { id: 'cargo', name: 'CARGO', target: 5, desc: 'Drop all 5 containers' },
   { id: 'storm', name: 'STORM', target: 2, desc: 'Complete NEO lanes x2' },
+  { id: 'kraken', name: 'KRAKEN', target: 10, desc: 'Spin the spinner x10' },
+  { id: 'anchor', name: 'ANCHOR', target: 1, desc: 'Hit all 3 bumpers' },
 ];
 
 function newMissions(S) {
@@ -22,6 +26,7 @@ function newMissions(S) {
     wizard: false,
     wizardT: 0,
     wizardCount: 0,
+    bumpersHit: {},  // label bumper -> true (untuk quest ANCHOR)
   };
   for (let i = 0; i < QUEST_DEFS.length; i++) {
     M.quests[QUEST_DEFS[i].id] = { count: 0, done: false };
@@ -52,12 +57,25 @@ function newMissions(S) {
     return true;
   };
 
-  // Ketiga quest selesai -> wizard 30 detik, skor x2.
+  // Quest ANCHOR: catat bumper yang terpukul; ketiganya kena -> progres 1.
+  M.bumper = function (label) {
+    if (M.wizard || M.quests.anchor.done) return;
+    M.bumpersHit[label] = true;
+    let n = 0;
+    for (const k in M.bumpersHit) if (M.bumpersHit[k]) n++;
+    if (n >= 3) M.progress('anchor');
+  };
+
+  // Ketiga quest selesai -> wizard 30 detik, skor x2 + EXTRA BALL.
   // Quest tetap tampil selesai (✓) selama wizard; di-reset saat wizard berakhir.
   M.startWizard = function () {
     M.wizard = true;
     M.wizardT = CFG.WIZARD_T;
     M.wizardCount += 1;
+    // Grand jackpot bisa diraih lagi di wizard ini.
+    S.grandJackpotPaid = false;
+    // Wizard memberi 1 extra ball (maks EXTRA_BALL_MAX per game).
+    S.awardExtraBall();
     S.floaters.push({ x: 240, y: 250, txt: 'HARBOUR LIGHT — ALL SCORES x2!', t: 2.2 });
   };
 
@@ -71,6 +89,7 @@ function newMissions(S) {
         for (let i = 0; i < QUEST_DEFS.length; i++) {
           M.quests[QUEST_DEFS[i].id] = { count: 0, done: false };
         }
+        M.bumpersHit = {};
         S.floaters.push({ x: 240, y: 250, txt: 'WIZARD OVER', t: 1.4 });
       }
     }
@@ -84,6 +103,7 @@ function newMissions(S) {
     M.wizard = false;
     M.wizardT = 0;
     M.wizardCount = 0;
+    M.bumpersHit = {};
   };
 
   // Baris HUD: [{name, count, target, done}] sesuai urutan definisi.

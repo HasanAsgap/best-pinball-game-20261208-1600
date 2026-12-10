@@ -7,7 +7,7 @@ function makeBall(x, y) {
   return {
     x: x, y: y, vx: 0, vy: 0, r: CFG.BALL_R,
     inPlunger: true, stuckT: 0, prevX: x, prevY: y,
-    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0,
+    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0, spinnerCool: 0, inlaneCool: 0,
   };
 }
 
@@ -161,6 +161,31 @@ function stepPhysics(G, dt) {
       if (collideFlipper(b, G.flippers.right)) {
         if (G.audio) G.audio.flipHit();
       }
+      // Spinner: roda putar — bola menyentuhnya memutar roda (+100),
+      // mendapat tendangan tangensial searah putaran, lalu memantul lunak.
+      const sp = TABLE.spinner;
+      if (b.spinnerCool <= 0) {
+        const dx = b.x - sp.x, dy = b.y - sp.y;
+        const d = Math.hypot(dx, dy);
+        if (d < sp.r + b.r && d > 0) {
+          // Pantul lunak dari lingkaran spinner.
+          if (collideCircle(b, sp.x, sp.y, sp.r, 0.55, 0)) {
+            // Tendangan tangensial: tegak lurus jari-jari, searah putaran.
+            const tx = -dy / d, ty = dx / d;
+            const dir = sp.spin >= 0 ? 1 : -1;
+            // Tendangan dasar kuat supaya bola langsung terlempar dari roda
+            // (satu sentuhan = satu hit, tidak menginap di atas spinner).
+            const kick = 140 + Math.min(140, Math.abs(sp.spin) * 6);
+            b.vx += tx * dir * kick;
+            b.vy += ty * dir * kick;
+            sp.spin += dir * 6;
+            if (Math.abs(sp.spin) > 25) sp.spin = 25 * Math.sign(sp.spin);
+            b.spinnerCool = 0.15;
+            G.score.spinnerHit();
+            if (G.audio) G.audio.target();
+          }
+        }
+      }
       // Ramp: sensor garis — bola melewati gate dari bawah ke atas.
       if (b.rampCool <= 0) {
         if (b.prevY > CFG.RAMPS.left.gateY && b.y <= CFG.RAMPS.left.gateY &&
@@ -183,6 +208,19 @@ function stepPhysics(G, dt) {
             ln.lit = true;
             b.laneCool = 0.25;
             G.score.laneHit(k);
+            if (G.audio) G.audio.target();
+            break;
+          }
+        }
+      }
+      // Inlane rollover: bola menuju flipper menyalakan strip IN.
+      if (b.inlaneCool <= 0) {
+        for (let k = 0; k < TABLE.inlanes.length; k++) {
+          const il = TABLE.inlanes[k];
+          if (!il.lit && inRect(b.x, b.y, { x: il.x - b.r, y: il.y - b.r, w: il.w + b.r * 2, h: il.h + b.r * 2 })) {
+            il.lit = true;
+            b.inlaneCool = 0.25;
+            G.score.inlaneHit(k);
             if (G.audio) G.audio.target();
             break;
           }
@@ -222,6 +260,8 @@ function stepPhysics(G, dt) {
     if (b.rampCool > 0) b.rampCool -= dt;
     if (b.targetCool > 0) b.targetCool -= dt;
     if (b.laneCool > 0) b.laneCool -= dt;
+    if (b.spinnerCool > 0) b.spinnerCool -= dt;
+    if (b.inlaneCool > 0) b.inlaneCool -= dt;
     const sp = Math.hypot(b.vx, b.vy);
     if (sp < CFG.ANTI_STUCK_SPEED) {
       b.stuckT += dt;

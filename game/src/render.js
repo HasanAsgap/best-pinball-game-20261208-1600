@@ -215,6 +215,150 @@ function drawMultLights(ctx) {
   ctx.textBaseline = 'alphabetic';
 }
 
+// Lampu EXTRA BALL (kanan atas meja): menyala hijau bila wizard pernah
+// memberi extra ball di game ini; teks "xN" menunjukkan jumlahnya.
+function drawExtraBallLamp(ctx, G) {
+  const lit = G.score.extraBalls > 0;
+  const x = 332, y = 118, w = 100, h = 24;
+  if (lit) glowCircle(ctx, x + w / 2, y + h / 2, 16, CFG.COL.green, 0.7);
+  rr(ctx, x, y, w, h, 8);
+  ctx.fillStyle = lit ? CFG.COL.green : '#12203a';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = lit ? CFG.COL.white : CFG.COL.green;
+  ctx.stroke();
+  ctx.fillStyle = lit ? '#062b16' : CFG.COL.green;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(lit ? 'EXTRA BALL x' + G.score.extraBalls : 'EXTRA BALL', x + w / 2, y + h / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
+}
+
+// Spinner: poros + lengan berputar; bersinar saat putaran cepat.
+// Centerpiece: jangkar neon besar di lantai meja tengah-bawah — mengisi
+// ruang kosong di antara spinner dan flipper. Dekorasi lantai saja
+// (tidak menyentuh fisika); bola digambar di atasnya.
+function drawAnchor(ctx) {
+  const cx = 240, top = 548;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = CFG.COL.cyan;
+  ctx.fillStyle = CFG.COL.cyan;
+  ctx.lineWidth = 5;
+  ctx.shadowColor = CFG.COL.cyan;
+  ctx.shadowBlur = 12;
+  // Cincin atas.
+  ctx.beginPath();
+  ctx.arc(cx, top + 8, 9, 0, Math.PI * 2);
+  ctx.stroke();
+  // Batang (shaft).
+  ctx.beginPath();
+  ctx.moveTo(cx, top + 17);
+  ctx.lineTo(cx, top + 82);
+  ctx.stroke();
+  // Palang (stock).
+  ctx.beginPath();
+  ctx.moveTo(cx - 28, top + 30);
+  ctx.lineTo(cx + 28, top + 30);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx - 28, top + 30, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx + 28, top + 30, 4, 0, Math.PI * 2);
+  ctx.fill();
+  // Lengan melengkung ke cakar (flukes).
+  ctx.beginPath();
+  ctx.moveTo(cx, top + 82);
+  ctx.quadraticCurveTo(cx - 30, top + 78, cx - 46, top + 52);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx, top + 82);
+  ctx.quadraticCurveTo(cx + 30, top + 78, cx + 46, top + 52);
+  ctx.stroke();
+  // Cakar: segitiga kecil di ujung lengan.
+  ctx.beginPath();
+  ctx.moveTo(cx - 46, top + 52);
+  ctx.lineTo(cx - 58, top + 44);
+  ctx.lineTo(cx - 38, top + 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx + 46, top + 52);
+  ctx.lineTo(cx + 58, top + 44);
+  ctx.lineTo(cx + 38, top + 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // Label.
+  ctx.fillStyle = 'rgba(0,240,255,0.65)';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('A N C H O R', cx, top + 104);
+}
+
+// Inlane rollover di atas flipper + label OUTLANE di kanal luar.
+function drawInlanes(ctx) {
+  for (let i = 0; i < TABLE.inlanes.length; i++) {
+    const il = TABLE.inlanes[i];
+    if (il.lit) glowCircle(ctx, il.x + il.w / 2, il.y + il.h / 2, 12, CFG.COL.green, 0.9);
+    ctx.fillStyle = il.lit ? CFG.COL.green : '#12203a';
+    ctx.strokeStyle = il.lit ? CFG.COL.white : CFG.COL.cyan;
+    ctx.lineWidth = 2;
+    rr(ctx, il.x, il.y, il.w, il.h, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = il.lit ? '#062b16' : CFG.COL.cyan;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(il.label, il.x + il.w / 2, il.y + il.h / 2 + 1);
+  }
+  ctx.textBaseline = 'alphabetic';
+  // Label kanal luar (outlane) — visual saja, kanal ini menuju drain.
+  ctx.fillStyle = CFG.COL.magenta;
+  ctx.globalAlpha = 0.75;
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('OUT', 53, 700);
+  ctx.fillText('OUT', 415, 700);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = CFG.COL.dim;
+  ctx.font = '10px sans-serif';
+  ctx.fillText('INLANES +100  •  BOTH +500', 240, 668);
+}
+
+function drawSpinner(ctx) {
+  const sp = TABLE.spinner;
+  const spinning = Math.abs(sp.spin) > 5;
+  if (spinning) glowCircle(ctx, sp.x, sp.y, sp.r, CFG.COL.yellow, 0.6);
+  // Lengan berputar (garis melalui poros).
+  const ax = Math.cos(sp.angle) * sp.r, ay = Math.sin(sp.angle) * sp.r;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = spinning ? CFG.COL.yellow : CFG.COL.orange;
+  ctx.lineWidth = 5;
+  ctx.shadowColor = CFG.COL.yellow;
+  ctx.shadowBlur = spinning ? 10 : 0;
+  ctx.beginPath();
+  ctx.moveTo(sp.x - ax, sp.y - ay);
+  ctx.lineTo(sp.x + ax, sp.y + ay);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // Poros.
+  ctx.beginPath();
+  ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2);
+  ctx.fillStyle = CFG.COL.white;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = CFG.COL.orange;
+  ctx.stroke();
+  // Label.
+  ctx.fillStyle = CFG.COL.orange;
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SPINNER +100', sp.x, sp.y + sp.r + 14);
+}
+
 function drawDrain(ctx) {
   ctx.fillStyle = '#000';
   ctx.fillRect(CFG.DRAIN.x, CFG.DRAIN.y, CFG.DRAIN.w, CFG.DRAIN.h);
@@ -311,38 +455,39 @@ function drawHUD(ctx, G) {
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('BALL ' + Math.max(0, S.ballsLeft) + '  •  BEST ' + S.maxOneBall, CFG.W - 24, 62);
-  // Baris quest (selalu terlihat): progres 3 misi bernama.
+  // Baris quest (selalu terlihat): progres 5 misi bernama.
   if (S.missions) {
     const rows = S.missions.hudRows();
-    ctx.font = 'bold 12px sans-serif';
+    ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'left';
     let qx = 24;
     ctx.fillStyle = CFG.COL.dim;
     ctx.fillText('QUESTS', qx, 86);
-    qx += 58;
+    qx += 46;
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       const txt = r.done ? r.name + ' ✓' : r.name + ' ' + r.count + '/' + r.target;
       ctx.fillStyle = r.done ? CFG.COL.green : CFG.COL.cyan;
       ctx.fillText(txt, qx, 86);
-      qx += ctx.measureText(txt).width + 12;
+      qx += ctx.measureText(txt).width + 8;
       if (i < rows.length - 1) {
         ctx.fillStyle = CFG.COL.dim;
-        ctx.fillText('•', qx - 8, 86);
+        ctx.fillText('•', qx - 6, 86);
       }
     }
+    // MULTIBALL sudah ditunjukkan banner y=108; tidak ditambah di baris quest
+    // (baris 5 quest sudah penuh — tambahan teks terpotong di tepi kanan).
   }
-  // Banner WIZARD (diutamakan) atau MULTIBALL + jackpot.
+  // Banner WIZARD (diutamakan) + GRAND JACKPOT, atau MULTIBALL + jackpot.
   if (S.missions && S.missions.wizard) {
     ctx.fillStyle = CFG.COL.yellow;
     ctx.font = 'bold 16px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('HARBOUR LIGHT — SCORES x2 • ' + Math.ceil(S.missions.wizardT) + 's', 24, 108);
-    if (S.multiball) {
-      ctx.fillStyle = CFG.COL.green;
-      ctx.textAlign = 'right';
-      ctx.fillText('MULTIBALL', CFG.W - 24, 108);
-    }
+    ctx.fillText('HARBOUR LIGHT x2 • ' + Math.ceil(S.missions.wizardT) + 's', 24, 108);
+    ctx.fillStyle = S.grandJackpotPaid ? CFG.COL.green : CFG.COL.yellow;
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(S.grandJackpotPaid ? 'GRAND JACKPOT PAID ✓' : 'GRAND JACKPOT 250,000', CFG.W - 24, 108);
     ctx.textAlign = 'left';
   } else if (S.multiball) {
     ctx.fillStyle = CFG.COL.green;
@@ -381,22 +526,27 @@ function drawMenu(ctx, G) {
   ctx.fillText('Neon Harbor — three-layer scoring pinball', 240, 380);
   ctx.fillStyle = CFG.COL.yellow;
   ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500', 240, 412);
+  ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500  •  Spinner +100', 240, 412);
   ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 12 seconds', 240, 434);
   ctx.fillStyle = CFG.COL.green;
-  ctx.fillText('NEO lanes complete → MULTIBALL (2 balls, LIGHTHOUSE pays jackpot)', 240, 456);
+  ctx.fillText('NEO lanes complete → MULTIBALL (3 balls, LIGHTHOUSE pays jackpot)', 240, 456);
   ctx.fillStyle = CFG.COL.yellow;
-  ctx.fillText('QUESTS: BEACON (LIGHTHOUSE x3) • CARGO (3 containers) • STORM (NEO x2)', 240, 478);
+  ctx.fillText('QUESTS: BEACON (LIGHTHOUSE x3) • CARGO (5 containers) • STORM (NEO x2)', 240, 478);
+  ctx.fillText('KRAKEN (spinner x10) • ANCHOR (all 3 bumpers) — all 5 → wizard', 240, 500);
   ctx.fillStyle = CFG.COL.orange;
-  ctx.fillText('All 3 quests → HARBOUR LIGHT wizard 30s: ALL SCORES x2', 240, 500);
+  ctx.fillText('HARBOUR LIGHT wizard 30s: ALL SCORES x2 + EXTRA BALL', 240, 522);
+  ctx.fillStyle = CFG.COL.yellow;
+  ctx.fillText('LIGHTHOUSE during wizard pays GRAND JACKPOT 250,000', 240, 544);
+  ctx.fillStyle = CFG.COL.green;
+  ctx.fillText('Inlanes +100 (both = +500)  •  Spinner 10 spins = +500 bonus', 240, 566);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '14px sans-serif';
-  ctx.fillText('Z / ←  left flipper      X / →  right flipper', 240, 524);
-  ctx.fillText('Hold SPACE to charge launch, release to fire', 240, 546);
-  ctx.fillText('Press ENTER to start', 240, 576);
+  ctx.fillText('Z / ←  left flipper      X / →  right flipper', 240, 590);
+  ctx.fillText('Hold SPACE to charge launch, release to fire', 240, 612);
+  ctx.fillText('Press ENTER to start', 240, 642);
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '12px sans-serif';
-  ctx.fillText('3 balls  •  theoretical max 159,000 / ball', 240, 610);
+  ctx.fillText('3 balls  •  GRAND JACKPOT 250,000', 240, 676);
   ctx.textAlign = 'left';
 }
 
@@ -443,7 +593,11 @@ function drawScene(ctx, G) {
   drawRamps(ctx);
   drawLanes(ctx);
   drawTargets(ctx);
+  drawSpinner(ctx);
+  drawAnchor(ctx);
+  drawInlanes(ctx);
   drawMultLights(ctx);
+  drawExtraBallLamp(ctx, G);
   drawDrain(ctx);
   if (G.state === 'playing') {
     drawFlippers(ctx, G.flippers);

@@ -24,15 +24,24 @@ function resetBallToPlunger() {
   G.launchPower = 0;
 }
 
-// Multiball: bola kedua jatuh dari atas meja ke playfield.
-// Dipanggil dari tick saat skor meminta (NEO lengkap).
+// Multiball: bola tambahan jatuh dari atas meja ke playfield sampai
+// jumlah bola = MULTIBALL_BALLS (3). Dipanggil dari tick saat skor meminta.
 function startMultiball() {
   if (G.balls.length >= CFG.MULTIBALL_BALLS || G.state !== 'playing') return;
-  const b2 = makeBall(240, 140);
-  b2.inPlunger = false;
-  b2.vx = 60;
-  b2.vy = 120;
-  G.balls.push(b2);
+  // Luncurkan bola tambahan satu per satu (dipanggil ulang tiap frame
+  // sampai penuh bila perlu); tiap bola jatuh dari atas dengan arah beda.
+  const spots = [
+    { x: 210, y: 130, vx: -60, vy: 120 },
+    { x: 270, y: 130, vx: 60, vy: 120 },
+  ];
+  while (G.balls.length < CFG.MULTIBALL_BALLS) {
+    const s = spots[G.balls.length - 1];
+    const nb = makeBall(s.x, s.y);
+    nb.inPlunger = false;
+    nb.vx = s.vx;
+    nb.vy = s.vy;
+    G.balls.push(nb);
+  }
   G.score.beginMultiball();
   G.score.floaters.push({ x: 240, y: 260, txt: 'MULTIBALL!', t: 1.6 });
   if (G.audio) G.audio.ramp();
@@ -76,18 +85,28 @@ function initGame() {
         inPlunger: b ? !!b.inPlunger : false,
         balls: G.balls.length,
         ball2X: b2 ? b2.x : 0, ball2Y: b2 ? b2.y : 0,
+        ball3X: G.balls.length > 2 ? G.balls[2].x : 0,
+        ball3Y: G.balls.length > 2 ? G.balls[2].y : 0,
         multiball: !!G.score.multiball,
         multiballCount: G.score.multiballCount,
         jackpot: G.score.jackpot,
-        // Quests + wizard (missions.js).
+        // Extra ball + spinner.
+        extraBalls: G.score.extraBalls,
+        spinnerHits: G.score.spinnerHits,
+        spinnerSpin: TABLE.spinner.spin,
+        // Quests + wizard (missions.js) — 5 misi bernama.
         quests: G.score.missions ? {
           beacon: { count: G.score.missions.quests.beacon.count, target: 3, done: G.score.missions.quests.beacon.done },
-          cargo: { count: G.score.missions.quests.cargo.count, target: 3, done: G.score.missions.quests.cargo.done },
+          cargo: { count: G.score.missions.quests.cargo.count, target: 5, done: G.score.missions.quests.cargo.done },
           storm: { count: G.score.missions.quests.storm.count, target: 2, done: G.score.missions.quests.storm.done },
+          kraken: { count: G.score.missions.quests.kraken.count, target: 10, done: G.score.missions.quests.kraken.done },
+          anchor: { count: G.score.missions.quests.anchor.count, target: 1, done: G.score.missions.quests.anchor.done },
         } : null,
         wizard: !!(G.score.missions && G.score.missions.wizard),
         wizardT: G.score.missions ? Math.max(0, G.score.missions.wizardT) : 0,
         wizardCount: G.score.missions ? G.score.missions.wizardCount : 0,
+        grandJackpotPaid: !!G.score.grandJackpotPaid,
+        inlanesLit: G.score.inlanesLit,
         drainTally: G.score.drainTally,
       };
     },

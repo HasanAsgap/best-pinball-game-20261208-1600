@@ -5,7 +5,10 @@
 //  lapis (kedua ramp, atau ketiga kontainer) menaikkan multiplier.
 //  Lapisan 3 (skill): ball-save 12 detik, combo berurutan, skill shot.
 //  Lapisan 4 (quest): 3 misi bernama (BEACON / CARGO / STORM); ketiganya
-//  selesai menyalakan WIZARD MODE "HARBOUR LIGHT" 30 detik, semua skor x2.
+//  selesai menyalakan WIZARD MODE "HARBOUR LIGHT" 30 detik, semua skor x2,
+//  plus 1 EXTRA BALL (maks 3 per game).
+//  Lapisan 5 (spinner): roda putar +100 per putaran, bonus +500 tiap 10 putaran.
+//  Multiball: 3 bola; LIGHTHOUSE membayar jackpot.
 // Multiplier: x1 -> x2 -> x3 -> x5. Lampu tangga di TABLE mengikuti.
 function newScore() {
   const S = {
@@ -24,11 +27,19 @@ function newScore() {
     lastGain: 0,
     lastWhy: '',
     floaters: [],   // teks skor melayang {x,y,txt,t}
-    // Multiball: NEO lengkap menyalakan mode 2 bola; LIGHTHOUSE membayar jackpot.
+    // Multiball: NEO lengkap menyalakan mode 3 bola; LIGHTHOUSE membayar jackpot.
     multiball: false,
     multiballPending: false,
     multiballCount: 0,
     jackpot: CFG.PTS.jackpot,
+    // Extra ball: wizard memberi 1 bola tambahan (maks EXTRA_BALL_MAX/game).
+    extraBalls: 0,
+    // Spinner: hitungan putaran (tiap 10 putaran = bonus +500).
+    spinnerHits: 0,
+    // Grand jackpot: LIGHTHOUSE saat wizard membayar 250.000 (sekali per wizard).
+    grandJackpotPaid: false,
+    // Inlanes: kedua inlane menyala = bonus +500.
+    inlanesLit: 0,
     // Quests + wizard (missions.js) — progres satu game penuh.
     missions: null,
     // Bonus tally per bola (untuk breakdown saat drain / game over).
@@ -58,6 +69,8 @@ function newScore() {
     const bp = TABLE.bumpers[i];
     S.add(CFG.PTS.bumper, 'BUMPER', bp.x, bp.y - 26);
     S.bumpCombo();
+    // Quest ANCHOR: pukul ketiga bumper (A / B / ANCHOR).
+    if (S.missions) S.missions.bumper(bp.label);
     // Saat multiball, tiap bumper menaikkan jackpot.
     if (S.multiball) S.jackpot += CFG.PTS.jackpotBump;
   };
@@ -65,6 +78,40 @@ function newScore() {
     const sl = side === 'L' ? TABLE.slings[0] : TABLE.slings[1];
     S.add(CFG.PTS.sling, 'SLING', (sl.x1 + sl.x2) / 2, (sl.y1 + sl.y2) / 2 - 14);
     S.bumpCombo();
+  };
+  // Spinner: +100 per putaran; tiap 10 putaran bonus +500.
+  S.spinnerHit = function () {
+    S.add(CFG.PTS.spinner, 'SPINNER', TABLE.spinner.x, TABLE.spinner.y - 30);
+    S.bumpCombo();
+    S.spinnerHits += 1;
+    // Quest KRAKEN: putar spinner 10x.
+    if (S.missions) S.missions.progress('kraken');
+    if (S.spinnerHits % 10 === 0) {
+      S.add(CFG.PTS.spinnerBonus, 'SPINNER BONUS!', TABLE.spinner.x, TABLE.spinner.y - 46);
+      S.floaters.push({ x: 240, y: 470, txt: 'SPINNER BONUS +500', t: 1.6 });
+    }
+  };
+  // Inlane: +100 per inlane menyala; keduanya menyala = bonus +500.
+  S.inlaneHit = function (i) {
+    const ln = TABLE.inlanes[i];
+    S.add(CFG.PTS.inlane, 'INLANE', ln.x + ln.w / 2, ln.y - 12);
+    S.bumpCombo();
+    S.inlanesLit += 1;
+    if (S.inlanesLit >= TABLE.inlanes.length) {
+      resetInlanes();
+      S.inlanesLit = 0;
+      S.add(CFG.PTS.inlaneBonus, 'INLANES BONUS!', 240, 640);
+      S.multUp();
+    }
+  };
+  // Extra ball: +1 bola tersisa (maks EXTRA_BALL_MAX per game).
+  // Dipanggil wizard saat 3 quest selesai. Kembalikan true bila diberi.
+  S.awardExtraBall = function () {
+    if (S.extraBalls >= CFG.EXTRA_BALL_MAX) return false;
+    S.extraBalls += 1;
+    S.ballsLeft += 1;
+    S.floaters.push({ x: 240, y: 280, txt: 'EXTRA BALL!', t: 2.0 });
+    return true;
   };
   S.rampHit = function (which) {
     const rp = CFG.RAMPS[which];
@@ -83,6 +130,17 @@ function newScore() {
       S.tally.jackpot += jp;
       S.jackpot = CFG.PTS.jackpot;
     }
+    // GRAND JACKPOT 250.000: LIGHTHOUSE saat wizard aktif (sekali per wizard),
+    // dibayar flat tanpa pengali supaya angkanya persis 250.000.
+    if (which === 'left' && S.multiball && S.missions && S.missions.wizard && !S.grandJackpotPaid) {
+      S.grandJackpotPaid = true;
+      S.score += CFG.PTS.grandJackpot;
+      S.oneBall += CFG.PTS.grandJackpot;
+      S.lastGain = CFG.PTS.grandJackpot;
+      S.lastWhy = 'GRAND JACKPOT';
+      S.tally.jackpot += CFG.PTS.grandJackpot;
+      S.floaters.push({ x: 240, y: 180, txt: 'GRAND JACKPOT +250,000!', t: 2.2 });
+    }
     // Quest BEACON: ramp LIGHTHOUSE 3x.
     if (which === 'left' && S.missions) S.missions.progress('beacon');
     if (which === 'left') S.rampL = true; else S.rampR = true;
@@ -95,7 +153,7 @@ function newScore() {
     const t = TABLE.targets[i];
     S.add(CFG.PTS.target, 'CONTAINER ' + t.n, t.x + t.w / 2, t.y - 12);
     S.bumpCombo();
-    // Quest CARGO: tiap kontainer yang jatuh = 1 progres (3 = selesai).
+    // Quest CARGO: tiap kontainer yang jatuh = 1 progres (5 = selesai).
     if (S.missions) S.missions.progress('cargo');
     let down = 0;
     for (let k = 0; k < TABLE.targets.length; k++) if (TABLE.targets[k].down) down++;
@@ -127,7 +185,7 @@ function newScore() {
     S.multiballPending = true;
     S.add(CFG.PTS.multiballStart, 'MULTIBALL!', 240, 200);
     S.tally.multiball += CFG.PTS.multiballStart;
-    S.floaters.push({ x: 240, y: 230, txt: '2 BALLS — LIGHTHOUSE PAYS JACKPOT', t: 1.8 });
+    S.floaters.push({ x: 240, y: 230, txt: CFG.MULTIBALL_BALLS + ' BALLS — LIGHTHOUSE PAYS JACKPOT', t: 1.8 });
   };
   // Dipanggil main.js saat bola kedua resmi masuk meja.
   S.beginMultiball = function () {
@@ -166,6 +224,8 @@ function newScore() {
     S.syncLights();
     resetTargets();
     resetLanes();
+    resetInlanes();
+    S.inlanesLit = 0;
     S.endMultiball();
     // Tally bonus di-reset tiap bola; quest bertahan satu game penuh.
     S.tally = { quest: 0, jackpot: 0, combo: 0, multiball: 0 };
@@ -189,6 +249,8 @@ function newScore() {
     S.syncLights();
     resetTargets();
     resetLanes();
+    resetInlanes();
+    S.inlanesLit = 0;
     S.endMultiball();
     return S.ballsLeft <= 0 ? 'over' : 'lost';
   };

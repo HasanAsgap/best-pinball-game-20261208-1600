@@ -60,11 +60,19 @@ const CFG = {
     { x: 202, y: 352, w: 76, h: 16, label: 'E' },
     { x: 302, y: 352, w: 76, h: 16, label: 'O' },
   ],
-  // Drop target kontainer (3 kotak)
+  // Drop target kontainer (5 kotak)
   TARGETS: [
-    { x: 182, y: 428, w: 40, h: 20, n: 1 },
-    { x: 226, y: 428, w: 40, h: 20, n: 2 },
-    { x: 270, y: 428, w: 40, h: 20, n: 3 },
+    { x: 138, y: 428, w: 40, h: 20, n: 1 },
+    { x: 182, y: 428, w: 40, h: 20, n: 2 },
+    { x: 226, y: 428, w: 40, h: 20, n: 3 },
+    { x: 270, y: 428, w: 40, h: 20, n: 4 },
+    { x: 314, y: 428, w: 40, h: 20, n: 5 },
+  ],
+  // Inlane rollover di atas flipper (kiri & kanan) — bola menuju flipper
+  // menyalakannya (+100; keduanya menyala = bonus +500).
+  INLANES: [
+    { x: 112, y: 672, w: 36, h: 12, label: 'IN' },
+    { x: 332, y: 672, w: 36, h: 12, label: 'IN' },
   ],
   // Skor (poin dasar, sebelum multiplier)
   PTS: {
@@ -80,14 +88,26 @@ const CFG = {
     multiballStart: 2500, // N+E+O lengkap juga menyalakan MULTIBALL
     jackpot: 5000,      // jackpot awal multiball (LIGHTHOUSE membayarnya)
     jackpotBump: 250,   // tiap bumper saat multiball menaikkan jackpot
-    quest: 5000,        // tiap quest selesai (BEACON / CARGO / STORM)
+    quest: 5000,        // tiap quest selesai (BEACON / CARGO / STORM / KRAKEN / ANCHOR)
+    spinner: 100,       // tiap putaran spinner
+    spinnerBonus: 500,  // tiap 10 putaran spinner
+    inlane: 100,        // tiap inlane menyala
+    inlaneBonus: 500,   // kedua inlane menyala
+    grandJackpot: 250000, // LIGHTHOUSE saat wizard: GRAND JACKPOT (flat, tanpa pengali)
   },
+  // Grand jackpot: LIGHTHOUSE ramp saat wizard aktif membayar 250.000 flat.
+  GRAND_JACKPOT: 250000,
+  // Spinner: roda putar di tengah meja bawah — bola yang menyentuhnya
+  // memutar roda (+100 per putaran) dan mendapat tendangan tangensial.
+  SPINNER: { x: 240, y: 500, r: 20 },
+  // Extra ball: wizard memberi 1 bola tambahan (maks 3 per game).
+  EXTRA_BALL_MAX: 3,
   // Quests: 3 misi bernama; ketiganya selesai -> WIZARD MODE 30 detik, skor x2.
   QUEST_BONUS: 5000,    // sama dengan PTS.quest (sumber tunggal di sini)
   WIZARD_T: 30,         // detik wizard aktif sesudah 3 quest selesai
   WIZARD_MULT: 2,       // semua skor digandakan saat wizard aktif
-  // Multiball: 2 bola sekaligus saat NEO lengkap.
-  MULTIBALL_BALLS: 2,
+  // Multiball: 3 bola sekaligus saat NEO lengkap.
+  MULTIBALL_BALLS: 3,
   // Multiplier & progres
   MULT_STEPS: [1, 2, 3, 5],
   BALL_SAVE_T: 12,       // detik ball-save sesudah launch (naik dari 5)
