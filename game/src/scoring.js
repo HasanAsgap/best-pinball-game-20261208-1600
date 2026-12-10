@@ -17,6 +17,10 @@ function newScore() {
     combo: 0,
     bestCombo: 0,
     ballsLeft: CFG.BALLS_PER_GAME,
+    // Nomor bola saat ini (1..3): naik saat satu bola hilang di drain,
+    // TIDAK berubah saat extra ball (jadi HUD tidak pernah menunjukkan BALL 4).
+    ballNo: 1,
+    jackpotBurstT: 0, // detik tersisa banner GRAND JACKPOT besar di tengah meja
     ballSaveT: 0,
     launchT: 99,
     skillDone: false,
@@ -27,7 +31,7 @@ function newScore() {
     lastGain: 0,
     lastWhy: '',
     floaters: [],   // teks skor melayang {x,y,txt,t}
-    // Multiball: NEO lengkap menyalakan mode 3 bola; LIGHTHOUSE membayar jackpot.
+    // Multiball: NEON lengkap menyalakan mode 3 bola; LIGHTHOUSE membayar jackpot.
     multiball: false,
     multiballPending: false,
     multiballCount: 0,
@@ -134,6 +138,7 @@ function newScore() {
     // dibayar flat tanpa pengali supaya angkanya persis 250.000.
     if (which === 'left' && S.multiball && S.missions && S.missions.wizard && !S.grandJackpotPaid) {
       S.grandJackpotPaid = true;
+      S.jackpotBurstT = 2.5;
       S.score += CFG.PTS.grandJackpot;
       S.oneBall += CFG.PTS.grandJackpot;
       S.lastGain = CFG.PTS.grandJackpot;
@@ -166,15 +171,20 @@ function newScore() {
     const ln = TABLE.lanes[i];
     S.add(CFG.PTS.lane, 'LANE ' + ln.label, ln.x + ln.w / 2, ln.y - 12);
     S.bumpCombo();
+    // Skill lane (S, ujung kanan): kena dalam jendela skill = skill shot.
+    if (ln.skill && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
+      S.skillDone = true;
+      S.add(CFG.PTS.skillShot, 'SKILL SHOT!', ln.x + ln.w / 2, ln.y - 10);
+    }
     let lit = 0;
     for (let k = 0; k < TABLE.lanes.length; k++) if (TABLE.lanes[k].lit) lit++;
     if (lit >= TABLE.lanes.length) {
       resetLanes();
-      S.add(CFG.PTS.laneBonus, 'NEO BONUS!', 240, 330);
+      S.add(CFG.PTS.laneBonus, 'NEON BONUS!', 240, 330);
       S.multUp();
-      // NEO lengkap menyalakan MULTIBALL (bila belum aktif).
+      // NEON lengkap menyalakan MULTIBALL (bila belum aktif).
       S.requestMultiball();
-      // Quest STORM: lengkapi NEO lanes (2x untuk satu quest).
+      // Quest STORM: lengkapi NEON lanes (2x untuk satu quest).
       if (S.missions) S.missions.progress('storm');
     }
   };
@@ -243,6 +253,8 @@ function newScore() {
     S.tally = { quest: 0, jackpot: 0, combo: 0, multiball: 0 };
     S.combo = 0;
     S.ballsLeft -= 1;
+    // Satu bola hilang -> nomor bola naik (maks 3; extra ball tidak menaikkan).
+    if (S.ballNo < CFG.BALLS_PER_GAME) S.ballNo += 1;
     S.oneBall = 0;
     S.multIdx = 0;
     S.rampL = false; S.rampR = false;
@@ -256,6 +268,7 @@ function newScore() {
   };
   S.tick = function (dt) {
     if (S.ballSaveT > 0) S.ballSaveT -= dt;
+    if (S.jackpotBurstT > 0) S.jackpotBurstT -= dt;
     S.launchT += dt;
     if (S.missions) S.missions.tick(dt);
     for (let i = S.floaters.length - 1; i >= 0; i--) {

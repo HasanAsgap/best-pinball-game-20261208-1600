@@ -6,7 +6,7 @@
 // 5 quest bernama (tema pelabuhan), progres bertahan satu game penuh:
 //   BEACON — tembak ramp LIGHTHOUSE 3x
 //   CARGO  — jatuhkan 5 kontainer drop target (sekali penuh)
-//   STORM  — lengkapi NEO lanes 2x
+//   STORM  — lengkapi NEON lanes 2x
 //   KRAKEN — putar spinner 10x
 //   ANCHOR — pukul ketiga bumper (A / B / ANCHOR)
 // Tiap quest selesai = +5000. Kelimanya selesai -> WIZARD MODE aktif
@@ -15,7 +15,7 @@
 const QUEST_DEFS = [
   { id: 'beacon', name: 'BEACON', target: 3, desc: 'LIGHTHOUSE ramp x3' },
   { id: 'cargo', name: 'CARGO', target: 5, desc: 'Drop all 5 containers' },
-  { id: 'storm', name: 'STORM', target: 2, desc: 'Complete NEO lanes x2' },
+  { id: 'storm', name: 'STORM', target: 2, desc: 'Complete NEON lanes x2' },
   { id: 'kraken', name: 'KRAKEN', target: 10, desc: 'Spin the spinner x10' },
   { id: 'anchor', name: 'ANCHOR', target: 1, desc: 'Hit all 3 bumpers' },
 ];

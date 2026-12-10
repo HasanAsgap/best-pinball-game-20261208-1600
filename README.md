@@ -25,11 +25,12 @@ in code, all sounds are synthesized with WebAudio.
    Inlanes above the flippers +100 each; both lit = +500 INLANES BONUS.
 4. **Spinner:** spinning wheel in the lower mid-table — +100 per spin,
    +500 bonus every 10 spins; the ball gets a tangential kick along the spin.
-5. **Multiball:** complete the NEO lanes (N+E+O) → MULTIBALL, 3 balls
+5. **Multiball:** complete the NEON lanes (N+E+O+N+S) → MULTIBALL, 3 balls
    (+2500); each bumper during multiball raises the jackpot (+250), and the
-   LIGHTHOUSE ramp pays the jackpot (starts at 5000).
+   LIGHTHOUSE ramp pays the jackpot (starts at 5000). The S lane is the
+   dedicated skill-shot lane: hitting it right after launch pays +2000.
 6. **Quests + Wizard:** 5 named quests — BEACON (LIGHTHOUSE ramp 3x),
-   CARGO (drop all 5 containers), STORM (complete NEO lanes 2x), KRAKEN
+   CARGO (drop all 5 containers), STORM (complete NEON lanes 2x), KRAKEN
    (spin the spinner 10x), ANCHOR (hit all 3 bumpers). Each quest pays
    +5000. Completing all five starts WIZARD MODE "HARBOUR LIGHT" for
    30 seconds: ALL scores doubled (x2) + 1 EXTRA BALL (max 3 per game).

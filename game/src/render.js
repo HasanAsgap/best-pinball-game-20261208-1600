@@ -23,22 +23,31 @@ function glowCircle(ctx, x, y, r, color, alpha) {
   ctx.globalAlpha = 1;
 }
 
-function drawBackground(ctx) {
+function drawBackground(ctx, G) {
+  const kraken = G && G.accent === 'kraken';
   const g = ctx.createLinearGradient(0, 0, 0, CFG.H);
-  g.addColorStop(0, CFG.COL.bg2);
-  g.addColorStop(0.6, CFG.COL.bg);
-  g.addColorStop(1, '#0a0618');
+  if (kraken) {
+    // Mode Kraken/Storm: aksen magenta/emas yang JELAS — ungu terang di atas,
+    // emas hangat di bawah (beda nyata dari navy biasa).
+    g.addColorStop(0, '#571f73');
+    g.addColorStop(0.6, '#2a0f45');
+    g.addColorStop(1, '#3a1c06');
+  } else {
+    g.addColorStop(0, CFG.COL.bg2);
+    g.addColorStop(0.6, CFG.COL.bg);
+    g.addColorStop(1, '#0a0618');
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CFG.W, CFG.H);
   // Siluet dermaga: kontainer & mercusuar jauh (samar).
-  ctx.fillStyle = 'rgba(36,54,94,0.55)';
+  ctx.fillStyle = kraken ? 'rgba(255,159,28,0.35)' : 'rgba(36,54,94,0.55)';
   ctx.fillRect(30, 60, 60, 26);
   ctx.fillRect(100, 52, 44, 34);
   ctx.fillRect(360, 58, 70, 28);
-  ctx.fillStyle = 'rgba(0,240,255,0.10)';
+  ctx.fillStyle = kraken ? 'rgba(255,225,77,0.16)' : 'rgba(0,240,255,0.10)';
   ctx.fillRect(0, 700, CFG.W, 4);
   // Bintang.
-  ctx.fillStyle = 'rgba(234,246,255,0.5)';
+  ctx.fillStyle = kraken ? 'rgba(255,225,77,0.55)' : 'rgba(234,246,255,0.5)';
   for (let i = 0; i < 24; i++) {
     const sx = (i * 97) % CFG.W, sy = (i * 53) % 90 + 8;
     ctx.fillRect(sx, sy, 2, 2);
@@ -81,6 +90,29 @@ function drawBumpers(ctx) {
     const b = TABLE.bumpers[i];
     const lit = b.flash > 0 || b.lit > 0;
     if (lit) glowCircle(ctx, b.x, b.y, b.r, CFG.COL.magenta, 0.85);
+    // Ring neon konsentris ganda (selalu terlihat, mengisi void).
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r + 8, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = lit ? CFG.COL.white : 'rgba(255,45,149,0.45)';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r + 14, 0, Math.PI * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,45,149,0.25)';
+    ctx.stroke();
+    // Radial burst saat bumper terpukul (flash aktif).
+    if (b.flash > 0) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = CFG.COL.yellow;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + b.flash;
+        ctx.beginPath();
+        ctx.moveTo(b.x + Math.cos(a) * (b.r + 6), b.y + Math.sin(a) * (b.r + 6));
+        ctx.lineTo(b.x + Math.cos(a) * (b.r + 16), b.y + Math.sin(a) * (b.r + 16));
+        ctx.stroke();
+      }
+    }
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
     ctx.fillStyle = lit ? CFG.COL.magenta : '#3a1440';
@@ -118,18 +150,68 @@ function drawSlings(ctx) {
   }
 }
 
-function drawRamps(ctx) {
-  // Busur ramp kiri (mercusuar) & kanan (skill shot).
-  ctx.lineWidth = 10;
+function drawRamps(ctx, G) {
+  const t = G ? G.time : 0;
+  const lockLit = !!(G && G.lockLit);
+  // Busur ramp kiri (mercusuar) & kanan (skill shot) — dual-rail tebal.
+  // Rel luar lebar + rel dalam tipis lebih terang, dengan 5 chevron animasi
+  // yang mengalir di sepanjang rel.
+  const arcs = [
+    { cx: 96, cy: 210, a0: Math.PI * 0.9, a1: Math.PI * 1.9, color: lockLit ? CFG.COL.green : CFG.COL.cyan, dim: lockLit ? 'rgba(57,255,136,0.35)' : 'rgba(0,240,255,0.35)', bright: lockLit ? 'rgba(57,255,136,0.7)' : 'rgba(0,240,255,0.6)' },
+    { cx: 384, cy: 210, a0: Math.PI * 1.1, a1: Math.PI * 2.1, color: CFG.COL.magenta, dim: 'rgba(255,45,149,0.35)', bright: 'rgba(255,45,149,0.6)' },
+  ];
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(0,240,255,0.35)';
-  ctx.beginPath();
-  ctx.arc(96, 210, 62, Math.PI * 0.9, Math.PI * 1.9);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,45,149,0.35)';
-  ctx.beginPath();
-  ctx.arc(384, 210, 62, Math.PI * 1.1, Math.PI * 2.1);
-  ctx.stroke();
+  for (let k = 0; k < arcs.length; k++) {
+    const A = arcs[k];
+    // Rel luar (lebar, samar).
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = A.dim;
+    ctx.beginPath();
+    ctx.arc(A.cx, A.cy, 62, A.a0, A.a1);
+    ctx.stroke();
+    // Rel dalam (tipis, terang).
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = A.bright;
+    ctx.beginPath();
+    ctx.arc(A.cx, A.cy, 50, A.a0, A.a1);
+    ctx.stroke();
+    // 5 chevron mengalir di antara kedua rel (r=56).
+    const flow = (t * 0.55) % 1;
+    for (let c = 0; c < 5; c++) {
+      const frac = (((c + 0.5) / 5 + flow) % 1);
+      const a = A.a0 + frac * (A.a1 - A.a0);
+      const px = A.cx + Math.cos(a) * 56, py = A.cy + Math.sin(a) * 56;
+      const tang = a + Math.PI / 2;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(tang);
+      ctx.strokeStyle = A.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-4, -5);
+      ctx.lineTo(3, 0);
+      ctx.lineTo(-4, 5);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // Lampu LOCK hijau di ramp LIGHTHOUSE (pose quest: lock menyala).
+  if (lockLit) {
+    glowCircle(ctx, 96, 210, 16, CFG.COL.green, 0.8);
+    ctx.beginPath();
+    ctx.arc(96, 210, 14, 0, Math.PI * 2);
+    ctx.fillStyle = CFG.COL.green;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = CFG.COL.white;
+    ctx.stroke();
+    ctx.fillStyle = '#062b16';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LOCK', 96, 211);
+    ctx.textBaseline = 'alphabetic';
+  }
   // Menara mercusuar kecil di ramp kiri.
   ctx.fillStyle = CFG.COL.cyan;
   ctx.fillRect(58, 176, 14, 34);
@@ -138,7 +220,7 @@ function drawRamps(ctx) {
   ctx.arc(65, 172, 9, 0, Math.PI * 2);
   ctx.fill();
   // Label ramp.
-  ctx.fillStyle = CFG.COL.cyan;
+  ctx.fillStyle = lockLit ? CFG.COL.green : CFG.COL.cyan;
   ctx.font = 'bold 12px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('LIGHTHOUSE', 100, 256);
@@ -170,23 +252,48 @@ function drawLanes(ctx) {
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('NEO LANES +100  •  ALL THREE +1000 & MULTIPLIER UP', 240, 384);
+  ctx.fillText('NEON LANES +100  •  ALL FIVE +1000 & MULTIPLIER UP', 240, 384);
 }
 
 function drawTargets(ctx) {
   for (let i = 0; i < TABLE.targets.length; i++) {
     const t = TABLE.targets[i];
-    ctx.fillStyle = t.down ? 'rgba(90,107,140,0.35)' : CFG.COL.orange;
-    ctx.strokeStyle = t.down ? CFG.COL.dim : CFG.COL.yellow;
-    ctx.lineWidth = 2;
-    rr(ctx, t.x, t.y, t.w, t.h, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = t.down ? CFG.COL.dim : '#1a0e00';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(t.n), t.x + t.w / 2, t.y + t.h / 2 + 1);
+    const col = t.color || CFG.COL.orange;
+    if (t.down) {
+      // Kontainer jatuh: gelap + centang hijau (terbaca sebagai knocked down).
+      ctx.fillStyle = 'rgba(90,107,140,0.35)';
+      ctx.strokeStyle = CFG.COL.dim;
+      ctx.lineWidth = 2;
+      rr(ctx, t.x, t.y, t.w, t.h, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = CFG.COL.green;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✓', t.x + t.w / 2, t.y + t.h / 2 + 1);
+    } else {
+      // Crate warna-warni: badan warna kontainer + papan silang (X) + nomor.
+      ctx.fillStyle = col;
+      ctx.strokeStyle = CFG.COL.yellow;
+      ctx.lineWidth = 2;
+      rr(ctx, t.x, t.y, t.w, t.h, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(t.x + 4, t.y + 4);
+      ctx.lineTo(t.x + t.w - 4, t.y + t.h - 4);
+      ctx.moveTo(t.x + t.w - 4, t.y + 4);
+      ctx.lineTo(t.x + 4, t.y + t.h - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#1a0e00';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(t.n), t.x + t.w / 2, t.y + t.h / 2 + 1);
+    }
   }
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = CFG.COL.orange;
@@ -328,10 +435,36 @@ function drawInlanes(ctx) {
   ctx.fillText('INLANES +100  •  BOTH +500', 240, 668);
 }
 
-function drawSpinner(ctx) {
+function drawSpinner(ctx, G) {
   const sp = TABLE.spinner;
   const spinning = Math.abs(sp.spin) > 5;
   if (spinning) glowCircle(ctx, sp.x, sp.y, sp.r, CFG.COL.yellow, 0.6);
+  // Percikan partikel saat putaran cepat (blur): 8 titik mengorbit + lengan
+  // kedua samar (motion blur) supaya putaran terbaca di foto statis.
+  if (Math.abs(sp.spin) > 10 && G) {
+    for (let k = 0; k < 8; k++) {
+      const a = G.time * sp.spin * 0.9 + (k / 8) * Math.PI * 2;
+      const px = sp.x + Math.cos(a) * (sp.r + 10);
+      const py = sp.y + Math.sin(a) * (sp.r + 10);
+      ctx.globalAlpha = 0.95 - (k % 3) * 0.2;
+      ctx.beginPath();
+      ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = k % 2 === 0 ? CFG.COL.yellow : CFG.COL.white;
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // Lengan bayangan (blur): satu lengan lagi 0.6 rad di belakang, samar.
+    const ax2 = Math.cos(sp.angle + 0.6) * sp.r, ay2 = Math.sin(sp.angle + 0.6) * sp.r;
+    ctx.globalAlpha = 0.3;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = CFG.COL.yellow;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(sp.x - ax2, sp.y - ay2);
+    ctx.lineTo(sp.x + ax2, sp.y + ay2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   // Lengan berputar (garis melalui poros).
   const ax = Math.cos(sp.angle) * sp.r, ay = Math.sin(sp.angle) * sp.r;
   ctx.lineCap = 'round';
@@ -394,20 +527,21 @@ function drawFlippers(ctx, F) {
 }
 
 function drawBall(ctx, G) {
-  // Jejak bola utama.
-  const b0 = G.ball;
-  if (b0) {
-    for (let i = 0; i < G.trail.length; i++) {
-      const p = G.trail[i];
-      const a = (i / Math.max(1, G.trail.length)) * 0.35;
+  // Jejak tiap bola di meja (motion trail neon, 14 frame).
+  for (let i = 0; i < G.balls.length; i++) {
+    const b = G.balls[i];
+    const tr = b.trail || [];
+    for (let j = 0; j < tr.length; j++) {
+      const p = tr[j];
+      const a = (j / Math.max(1, tr.length)) * 0.4;
       ctx.globalAlpha = a;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, b0.r * 0.6, 0, Math.PI * 2);
-      ctx.fillStyle = CFG.COL.cyan;
+      ctx.arc(p.x, p.y, b.r * 0.6, 0, Math.PI * 2);
+      ctx.fillStyle = i === 0 ? CFG.COL.cyan : CFG.COL.magenta;
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
+  ctx.globalAlpha = 1;
   // Semua bola di meja (1 normal, 2 saat multiball).
   for (let i = 0; i < G.balls.length; i++) {
     const b = G.balls[i];
@@ -420,13 +554,31 @@ function drawBall(ctx, G) {
     ctx.strokeStyle = i === 0 ? CFG.COL.cyan : CFG.COL.magenta;
     ctx.stroke();
   }
-  // Power launch (saat charging).
+  // Power launch (saat charging) + pegas plunger melingkar di launch lane.
   const b = G.ball;
-  if (b && b.inPlunger && G.launchPower > 0) {
-    ctx.fillStyle = CFG.COL.orange;
-    ctx.fillRect(CFG.LANE_X1 + 4, 700, 8, -90 * G.launchPower);
+  if (b && b.inPlunger) {
+    // Pegas: zigzag oranye di bawah bola, memendek (terkompresi) saat charge naik.
+    const springTop = 748 + G.launchPower * 14;
     ctx.strokeStyle = CFG.COL.orange;
-    ctx.strokeRect(CFG.LANE_X1 + 4, 610, 8, 90);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    let sx = CFG.LANE_BALL_X - 8, sy = 792;
+    ctx.moveTo(sx, sy);
+    const coils = 6;
+    for (let k = 1; k <= coils; k++) {
+      const yy = 792 - ((792 - springTop) * k) / coils;
+      sx = CFG.LANE_BALL_X + (k % 2 === 0 ? -8 : 8);
+      ctx.lineTo(sx, yy);
+    }
+    ctx.lineTo(CFG.LANE_BALL_X, springTop - 4);
+    ctx.stroke();
+    // Power bar oranye di kanan lane.
+    if (G.launchPower > 0) {
+      ctx.fillStyle = CFG.COL.orange;
+      ctx.fillRect(CFG.LANE_X1 + 4, 700, 8, -90 * G.launchPower);
+      ctx.strokeStyle = CFG.COL.orange;
+      ctx.strokeRect(CFG.LANE_X1 + 4, 610, 8, 90);
+    }
   }
 }
 
@@ -454,7 +606,7 @@ function drawHUD(ctx, G) {
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('BALL ' + Math.max(0, S.ballsLeft) + '  •  BEST ' + S.maxOneBall, CFG.W - 24, 62);
+  ctx.fillText('BALL ' + S.ballNo + '/' + CFG.BALLS_PER_GAME + '  •  BEST ' + S.maxOneBall, CFG.W - 24, 62);
   // Baris quest (selalu terlihat): progres 5 misi bernama.
   if (S.missions) {
     const rows = S.missions.hudRows();
@@ -499,14 +651,31 @@ function drawHUD(ctx, G) {
     ctx.fillText('JACKPOT ' + S.jackpot, CFG.W - 24, 108);
     ctx.textAlign = 'left';
   }
-  // Teks skor melayang.
+  // Banner GRAND JACKPOT besar di tengah meja (2.5 detik sesudah dibayar).
+  if (S.jackpotBurstT > 0) {
+    ctx.fillStyle = 'rgba(255,45,149,0.30)';
+    ctx.fillRect(0, 390, CFG.W, 34);
+    ctx.strokeStyle = CFG.COL.yellow;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 390, CFG.W - 2, 34);
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = CFG.COL.yellow;
+    ctx.shadowBlur = 12;
+    ctx.fillText('★ GRAND JACKPOT +250,000! ★', CFG.W / 2, 413);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+  }
+  // Teks skor melayang — digeser 28px ke atas supaya tidak menutupi
+  // label ANCHOR / CONTAINERS +500 di bawahnya.
   ctx.textAlign = 'center';
   ctx.font = 'bold 14px sans-serif';
   for (let i = 0; i < S.floaters.length; i++) {
     const f = S.floaters[i];
     ctx.globalAlpha = Math.max(0, Math.min(1, f.t));
     ctx.fillStyle = CFG.COL.yellow;
-    ctx.fillText(f.txt, f.x, f.y);
+    ctx.fillText(f.txt, f.x, f.y - 28);
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
@@ -529,9 +698,9 @@ function drawMenu(ctx, G) {
   ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500  •  Spinner +100', 240, 412);
   ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 12 seconds', 240, 434);
   ctx.fillStyle = CFG.COL.green;
-  ctx.fillText('NEO lanes complete → MULTIBALL (3 balls, LIGHTHOUSE pays jackpot)', 240, 456);
+  ctx.fillText('NEON lanes complete → MULTIBALL (3 balls, LIGHTHOUSE pays jackpot)', 240, 456);
   ctx.fillStyle = CFG.COL.yellow;
-  ctx.fillText('QUESTS: BEACON (LIGHTHOUSE x3) • CARGO (5 containers) • STORM (NEO x2)', 240, 478);
+  ctx.fillText('QUESTS: BEACON (LIGHTHOUSE x3) • CARGO (5 containers) • STORM (NEON x2)', 240, 478);
   ctx.fillText('KRAKEN (spinner x10) • ANCHOR (all 3 bumpers) — all 5 → wizard', 240, 500);
   ctx.fillStyle = CFG.COL.orange;
   ctx.fillText('HARBOUR LIGHT wizard 30s: ALL SCORES x2 + EXTRA BALL', 240, 522);
@@ -586,14 +755,14 @@ function drawGameOver(ctx, G) {
 }
 
 function drawScene(ctx, G) {
-  drawBackground(ctx);
+  drawBackground(ctx, G);
   drawRails(ctx);
   drawBumpers(ctx);
   drawSlings(ctx);
-  drawRamps(ctx);
+  drawRamps(ctx, G);
   drawLanes(ctx);
   drawTargets(ctx);
-  drawSpinner(ctx);
+  drawSpinner(ctx, G);
   drawAnchor(ctx);
   drawInlanes(ctx);
   drawMultLights(ctx);

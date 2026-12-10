@@ -54,19 +54,23 @@ const CFG = {
     left:  { label: 'LIGHTHOUSE', x: 46,  y: 150, w: 96, h: 60, gateY: 168 },
     right: { label: 'SKILL SHOT', x: 338, y: 150, w: 96, h: 60, gateY: 168 },
   },
-  // Rollover lanes NEO (tengah meja) — bola melintas menyalakan huruf.
+  // Rollover lanes NEON + skill lane (tengah meja) — bola melintas
+  // menyalakan huruf. Keempat huruf N-E-O-N lengkap -> multiball;
+  // lane S (skill) di ujung kanan: kena saat jendela skill = skill shot.
   LANES: [
-    { x: 102, y: 352, w: 76, h: 16, label: 'N' },
-    { x: 202, y: 352, w: 76, h: 16, label: 'E' },
-    { x: 302, y: 352, w: 76, h: 16, label: 'O' },
+    { x: 94, y: 352, w: 52, h: 16, label: 'N' },
+    { x: 154, y: 352, w: 52, h: 16, label: 'E' },
+    { x: 214, y: 352, w: 52, h: 16, label: 'O' },
+    { x: 274, y: 352, w: 52, h: 16, label: 'N' },
+    { x: 334, y: 352, w: 52, h: 16, label: 'S', skill: true },
   ],
-  // Drop target kontainer (5 kotak)
+  // Drop target kontainer (5 kotak, warna crate beda per kontainer)
   TARGETS: [
-    { x: 138, y: 428, w: 40, h: 20, n: 1 },
-    { x: 182, y: 428, w: 40, h: 20, n: 2 },
-    { x: 226, y: 428, w: 40, h: 20, n: 3 },
-    { x: 270, y: 428, w: 40, h: 20, n: 4 },
-    { x: 314, y: 428, w: 40, h: 20, n: 5 },
+    { x: 132, y: 428, w: 46, h: 28, n: 1, color: '#ff9f1c' },
+    { x: 180, y: 428, w: 46, h: 28, n: 2, color: '#00f0ff' },
+    { x: 228, y: 428, w: 46, h: 28, n: 3, color: '#ff2d95' },
+    { x: 276, y: 428, w: 46, h: 28, n: 4, color: '#ffe14d' },
+    { x: 324, y: 428, w: 46, h: 28, n: 5, color: '#39ff88' },
   ],
   // Inlane rollover di atas flipper (kiri & kanan) — bola menuju flipper
   // menyalakannya (+100; keduanya menyala = bonus +500).
@@ -80,8 +84,8 @@ const CFG = {
     sling: 100,
     ramp: 1000,
     target: 500,
-    lane: 100,          // tiap lane NEO yang menyala
-    laneBonus: 1000,    // N+E+O lengkap
+    lane: 100,          // tiap lane NEON yang menyala
+    laneBonus: 1000,    // N+E+O+N+S lengkap
     comboBonus: 1000,   // tiap 5 combo
     skillShot: 2000,
     outlaneSave: 250,
@@ -106,7 +110,7 @@ const CFG = {
   QUEST_BONUS: 5000,    // sama dengan PTS.quest (sumber tunggal di sini)
   WIZARD_T: 30,         // detik wizard aktif sesudah 3 quest selesai
   WIZARD_MULT: 2,       // semua skor digandakan saat wizard aktif
-  // Multiball: 3 bola sekaligus saat NEO lengkap.
+  // Multiball: 3 bola sekaligus saat NEON lengkap.
   MULTIBALL_BALLS: 3,
   // Multiplier & progres
   MULT_STEPS: [1, 2, 3, 5],

@@ -8,6 +8,7 @@ function makeBall(x, y) {
     x: x, y: y, vx: 0, vy: 0, r: CFG.BALL_R,
     inPlunger: true, stuckT: 0, prevX: x, prevY: y,
     rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0, spinnerCool: 0, inlaneCool: 0,
+    trail: [], // jejak gerak bola ini (14 frame, digambar render)
   };
 }
 
@@ -200,7 +201,7 @@ function stepPhysics(G, dt) {
           if (G.audio) G.audio.ramp();
         }
       }
-      // Rollover lanes NEO: bola melintas di strip yang belum menyala.
+      // Rollover lanes NEON: bola melintas di strip yang belum menyala.
       if (b.laneCool <= 0) {
         for (let k = 0; k < TABLE.lanes.length; k++) {
           const ln = TABLE.lanes[k];
@@ -281,10 +282,13 @@ function stepPhysics(G, dt) {
     G.ball = G.balls[0] || null;
     if (G.balls.length === 0) G.drained = true;
   }
-  // Jejak bola utama untuk render (trail).
-  const pb = G.ball;
-  if (pb && !pb.inPlunger) {
-    G.trail.push({ x: pb.x, y: pb.y });
-    if (G.trail.length > 14) G.trail.shift();
+  // Jejak tiap bola untuk render (trail neon 14 frame).
+  for (let bi = 0; bi < G.balls.length; bi++) {
+    const pb = G.balls[bi];
+    if (pb && !pb.inPlunger) {
+      if (!pb.trail) pb.trail = [];
+      pb.trail.push({ x: pb.x, y: pb.y });
+      if (pb.trail.length > 14) pb.trail.shift();
+    }
   }
 }

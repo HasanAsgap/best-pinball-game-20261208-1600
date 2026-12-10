@@ -78,6 +78,9 @@ function initGame() {
         combo: G.score.combo,
         bestCombo: G.score.bestCombo,
         ballsLeft: G.score.ballsLeft,
+        ballNo: G.score.ballNo,
+        jackpotBurstT: G.score.jackpotBurstT,
+        skillDone: G.score.skillDone,
         ballSaveT: Math.max(0, G.score.ballSaveT),
         maxOneBall: G.score.maxOneBall,
         ballX: b ? b.x : 0, ballY: b ? b.y : 0,
@@ -206,7 +209,7 @@ function tick(dt) {
   }
   G.score.tick(dt);
   decayFlashes(dt);
-  // NEO lengkap meminta multiball -> luncurkan bola kedua.
+  // NEON lengkap meminta multiball -> luncurkan bola kedua.
   if (G.score.multiballPending) {
     G.score.multiballPending = false;
     startMultiball();

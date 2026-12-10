@@ -43,9 +43,9 @@ const TABLE = {
   slings: CFG.SLINGS.map(function (s) {
     return { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, side: s.side, flash: 0 };
   }),
-  // Rollover lanes NEO — salinan CFG + status menyala.
+  // Rollover lanes NEON + skill lane — salinan CFG + status menyala.
   lanes: CFG.LANES.map(function (l) {
-    return { x: l.x, y: l.y, w: l.w, h: l.h, label: l.label, lit: false };
+    return { x: l.x, y: l.y, w: l.w, h: l.h, label: l.label, lit: false, skill: !!l.skill };
   }),
   // Drop target kontainer — salinan CFG + status jatuh.
   targets: CFG.TARGETS.map(function (t) {
@@ -72,7 +72,7 @@ function resetTargets() {
   for (let i = 0; i < TABLE.targets.length; i++) TABLE.targets[i].down = false;
 }
 
-// Padamkan semua lane NEO.
+// Padamkan semua lane NEON + skill.
 function resetLanes() {
   for (let i = 0; i < TABLE.lanes.length; i++) TABLE.lanes[i].lit = false;
 }
