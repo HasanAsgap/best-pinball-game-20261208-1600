@@ -79,6 +79,16 @@ function initGame() {
         multiball: !!G.score.multiball,
         multiballCount: G.score.multiballCount,
         jackpot: G.score.jackpot,
+        // Quests + wizard (missions.js).
+        quests: G.score.missions ? {
+          beacon: { count: G.score.missions.quests.beacon.count, target: 3, done: G.score.missions.quests.beacon.done },
+          cargo: { count: G.score.missions.quests.cargo.count, target: 3, done: G.score.missions.quests.cargo.done },
+          storm: { count: G.score.missions.quests.storm.count, target: 2, done: G.score.missions.quests.storm.done },
+        } : null,
+        wizard: !!(G.score.missions && G.score.missions.wizard),
+        wizardT: G.score.missions ? Math.max(0, G.score.missions.wizardT) : 0,
+        wizardCount: G.score.missions ? G.score.missions.wizardCount : 0,
+        drainTally: G.score.drainTally,
       };
     },
     setFlipper: setFlipper,

@@ -3,7 +3,9 @@
 //  Lapisan 1 (reaktif): bumper & slingshot +100.
 //  Lapisan 2 (bidik): ramp +1000, kontainer +500; menyelesaikan satu
 //  lapis (kedua ramp, atau ketiga kontainer) menaikkan multiplier.
-//  Lapisan 3 (skill): ball-save 5 detik, combo berurutan, skill shot.
+//  Lapisan 3 (skill): ball-save 12 detik, combo berurutan, skill shot.
+//  Lapisan 4 (quest): 3 misi bernama (BEACON / CARGO / STORM); ketiganya
+//  selesai menyalakan WIZARD MODE "HARBOUR LIGHT" 30 detik, semua skor x2.
 // Multiplier: x1 -> x2 -> x3 -> x5. Lampu tangga di TABLE mengikuti.
 function newScore() {
   const S = {
@@ -27,10 +29,16 @@ function newScore() {
     multiballPending: false,
     multiballCount: 0,
     jackpot: CFG.PTS.jackpot,
+    // Quests + wizard (missions.js) — progres satu game penuh.
+    missions: null,
+    // Bonus tally per bola (untuk breakdown saat drain / game over).
+    tally: { quest: 0, jackpot: 0, combo: 0, multiball: 0 },
+    drainTally: { quest: 0, jackpot: 0, combo: 0, multiball: 0 },
   };
   S.mult = function () { return CFG.MULT_STEPS[S.multIdx]; };
   S.add = function (base, why, x, y) {
-    const g = base * S.mult();
+    // Wizard HARBOUR LIGHT menggandakan SEMUA skor (x2) di atas multiplier.
+    const g = base * S.mult() * (S.missions ? S.missions.mult() : 1);
     S.score += g;
     S.oneBall += g;
     S.lastGain = g;
@@ -43,6 +51,7 @@ function newScore() {
     if (S.combo > S.bestCombo) S.bestCombo = S.combo;
     if (S.combo % 5 === 0) {
       S.add(CFG.PTS.comboBonus, 'COMBO x' + S.combo, 240, 360);
+      S.tally.combo += CFG.PTS.comboBonus;
     }
   };
   S.bumperHit = function (i) {
@@ -71,8 +80,11 @@ function newScore() {
     if (which === 'left' && S.multiball) {
       const jp = S.jackpot;
       S.add(jp, 'JACKPOT!', rp.x + rp.w / 2, rp.y - 10);
+      S.tally.jackpot += jp;
       S.jackpot = CFG.PTS.jackpot;
     }
+    // Quest BEACON: ramp LIGHTHOUSE 3x.
+    if (which === 'left' && S.missions) S.missions.progress('beacon');
     if (which === 'left') S.rampL = true; else S.rampR = true;
     if (S.rampL && S.rampR) {
       S.rampL = false; S.rampR = false;
@@ -83,6 +95,8 @@ function newScore() {
     const t = TABLE.targets[i];
     S.add(CFG.PTS.target, 'CONTAINER ' + t.n, t.x + t.w / 2, t.y - 12);
     S.bumpCombo();
+    // Quest CARGO: tiap kontainer yang jatuh = 1 progres (3 = selesai).
+    if (S.missions) S.missions.progress('cargo');
     let down = 0;
     for (let k = 0; k < TABLE.targets.length; k++) if (TABLE.targets[k].down) down++;
     if (down >= TABLE.targets.length) {
@@ -102,6 +116,8 @@ function newScore() {
       S.multUp();
       // NEO lengkap menyalakan MULTIBALL (bila belum aktif).
       S.requestMultiball();
+      // Quest STORM: lengkapi NEO lanes (2x untuk satu quest).
+      if (S.missions) S.missions.progress('storm');
     }
   };
   // Minta multiball: main.js melihat flag ini dan meluncurkan bola kedua.
@@ -110,6 +126,7 @@ function newScore() {
     if (S.multiball || S.multiballPending) return;
     S.multiballPending = true;
     S.add(CFG.PTS.multiballStart, 'MULTIBALL!', 240, 200);
+    S.tally.multiball += CFG.PTS.multiballStart;
     S.floaters.push({ x: 240, y: 230, txt: '2 BALLS — LIGHTHOUSE PAYS JACKPOT', t: 1.8 });
   };
   // Dipanggil main.js saat bola kedua resmi masuk meja.
@@ -150,6 +167,8 @@ function newScore() {
     resetTargets();
     resetLanes();
     S.endMultiball();
+    // Tally bonus di-reset tiap bola; quest bertahan satu game penuh.
+    S.tally = { quest: 0, jackpot: 0, combo: 0, multiball: 0 };
   };
   // Dipanggil saat bola masuk drain. Kembalikan 'saved' | 'lost' | 'over'.
   S.onDrain = function () {
@@ -159,6 +178,9 @@ function newScore() {
       return 'saved';
     }
     if (S.oneBall > S.maxOneBall) S.maxOneBall = S.oneBall;
+    // Simpan breakdown bonus bola ini untuk layar game over.
+    S.drainTally = { quest: S.tally.quest, jackpot: S.tally.jackpot, combo: S.tally.combo, multiball: S.tally.multiball };
+    S.tally = { quest: 0, jackpot: 0, combo: 0, multiball: 0 };
     S.combo = 0;
     S.ballsLeft -= 1;
     S.oneBall = 0;
@@ -173,11 +195,14 @@ function newScore() {
   S.tick = function (dt) {
     if (S.ballSaveT > 0) S.ballSaveT -= dt;
     S.launchT += dt;
+    if (S.missions) S.missions.tick(dt);
     for (let i = S.floaters.length - 1; i >= 0; i--) {
       S.floaters[i].t -= dt;
       S.floaters[i].y -= 34 * dt;
       if (S.floaters[i].t <= 0) S.floaters.splice(i, 1);
     }
   };
+  // Quests + wizard: dibuat sesudah S lengkap (missions memanggil S.add).
+  S.missions = newMissions(S);
   return S;
 }

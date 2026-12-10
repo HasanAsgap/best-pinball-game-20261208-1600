@@ -311,15 +311,47 @@ function drawHUD(ctx, G) {
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('BALL ' + Math.max(0, S.ballsLeft) + '  •  BEST ' + S.maxOneBall, CFG.W - 24, 62);
-  // Banner MULTIBALL + jackpot (terlihat jelas di screenshot).
-  if (S.multiball) {
+  // Baris quest (selalu terlihat): progres 3 misi bernama.
+  if (S.missions) {
+    const rows = S.missions.hudRows();
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'left';
+    let qx = 24;
+    ctx.fillStyle = CFG.COL.dim;
+    ctx.fillText('QUESTS', qx, 86);
+    qx += 58;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const txt = r.done ? r.name + ' ✓' : r.name + ' ' + r.count + '/' + r.target;
+      ctx.fillStyle = r.done ? CFG.COL.green : CFG.COL.cyan;
+      ctx.fillText(txt, qx, 86);
+      qx += ctx.measureText(txt).width + 12;
+      if (i < rows.length - 1) {
+        ctx.fillStyle = CFG.COL.dim;
+        ctx.fillText('•', qx - 8, 86);
+      }
+    }
+  }
+  // Banner WIZARD (diutamakan) atau MULTIBALL + jackpot.
+  if (S.missions && S.missions.wizard) {
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('HARBOUR LIGHT — SCORES x2 • ' + Math.ceil(S.missions.wizardT) + 's', 24, 108);
+    if (S.multiball) {
+      ctx.fillStyle = CFG.COL.green;
+      ctx.textAlign = 'right';
+      ctx.fillText('MULTIBALL', CFG.W - 24, 108);
+    }
+    ctx.textAlign = 'left';
+  } else if (S.multiball) {
     ctx.fillStyle = CFG.COL.green;
     ctx.font = 'bold 17px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('MULTIBALL', 24, 86);
+    ctx.fillText('MULTIBALL', 24, 108);
     ctx.fillStyle = CFG.COL.yellow;
     ctx.textAlign = 'right';
-    ctx.fillText('JACKPOT ' + S.jackpot, CFG.W - 24, 86);
+    ctx.fillText('JACKPOT ' + S.jackpot, CFG.W - 24, 108);
     ctx.textAlign = 'left';
   }
   // Teks skor melayang.
@@ -350,17 +382,21 @@ function drawMenu(ctx, G) {
   ctx.fillStyle = CFG.COL.yellow;
   ctx.font = 'bold 14px sans-serif';
   ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500', 240, 412);
-  ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 5 seconds', 240, 434);
+  ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 12 seconds', 240, 434);
   ctx.fillStyle = CFG.COL.green;
   ctx.fillText('NEO lanes complete → MULTIBALL (2 balls, LIGHTHOUSE pays jackpot)', 240, 456);
+  ctx.fillStyle = CFG.COL.yellow;
+  ctx.fillText('QUESTS: BEACON (LIGHTHOUSE x3) • CARGO (3 containers) • STORM (NEO x2)', 240, 478);
+  ctx.fillStyle = CFG.COL.orange;
+  ctx.fillText('All 3 quests → HARBOUR LIGHT wizard 30s: ALL SCORES x2', 240, 500);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '14px sans-serif';
-  ctx.fillText('Z / ←  left flipper      X / →  right flipper', 240, 480);
-  ctx.fillText('Hold SPACE to charge launch, release to fire', 240, 502);
-  ctx.fillText('Press ENTER to start', 240, 532);
+  ctx.fillText('Z / ←  left flipper      X / →  right flipper', 240, 524);
+  ctx.fillText('Hold SPACE to charge launch, release to fire', 240, 546);
+  ctx.fillText('Press ENTER to start', 240, 576);
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '12px sans-serif';
-  ctx.fillText('3 balls  •  theoretical max 159,000 / ball', 240, 566);
+  ctx.fillText('3 balls  •  theoretical max 159,000 / ball', 240, 610);
   ctx.textAlign = 'left';
 }
 
@@ -377,9 +413,25 @@ function drawGameOver(ctx, G) {
   ctx.fillStyle = CFG.COL.cyan;
   ctx.font = '15px sans-serif';
   ctx.fillText('Best combo x' + G.score.bestCombo + '  •  Best ball ' + G.score.maxOneBall, 240, 400);
+  // Breakdown bonus bola terakhir (quest / jackpot / combo / multiball).
+  const dt2 = G.score.drainTally;
+  const bonusTotal = dt2.quest + dt2.jackpot + dt2.combo + dt2.multiball;
+  if (bonusTotal > 0) {
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('LAST BALL BONUS  +' + bonusTotal, 240, 432);
+    ctx.fillStyle = CFG.COL.white;
+    ctx.font = '13px sans-serif';
+    const parts = [];
+    if (dt2.quest > 0) parts.push('Quests +' + dt2.quest);
+    if (dt2.jackpot > 0) parts.push('Jackpot +' + dt2.jackpot);
+    if (dt2.combo > 0) parts.push('Combo +' + dt2.combo);
+    if (dt2.multiball > 0) parts.push('Multiball +' + dt2.multiball);
+    ctx.fillText(parts.join('  •  '), 240, 456);
+  }
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '14px sans-serif';
-  ctx.fillText('Press ENTER to play again', 240, 448);
+  ctx.fillText('Press ENTER to play again', 240, 492);
   ctx.textAlign = 'left';
 }
 

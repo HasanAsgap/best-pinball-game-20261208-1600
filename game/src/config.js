@@ -80,12 +80,17 @@ const CFG = {
     multiballStart: 2500, // N+E+O lengkap juga menyalakan MULTIBALL
     jackpot: 5000,      // jackpot awal multiball (LIGHTHOUSE membayarnya)
     jackpotBump: 250,   // tiap bumper saat multiball menaikkan jackpot
+    quest: 5000,        // tiap quest selesai (BEACON / CARGO / STORM)
   },
+  // Quests: 3 misi bernama; ketiganya selesai -> WIZARD MODE 30 detik, skor x2.
+  QUEST_BONUS: 5000,    // sama dengan PTS.quest (sumber tunggal di sini)
+  WIZARD_T: 30,         // detik wizard aktif sesudah 3 quest selesai
+  WIZARD_MULT: 2,       // semua skor digandakan saat wizard aktif
   // Multiball: 2 bola sekaligus saat NEO lengkap.
   MULTIBALL_BALLS: 2,
   // Multiplier & progres
   MULT_STEPS: [1, 2, 3, 5],
-  BALL_SAVE_T: 5,        // detik ball-save sesudah launch
+  BALL_SAVE_T: 12,       // detik ball-save sesudah launch (naik dari 5)
   BALLS_PER_GAME: 3,
   SKILL_WINDOW_T: 6,     // detik sesudah launch untuk skill shot
   // Warna neon
