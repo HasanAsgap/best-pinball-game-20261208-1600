@@ -150,6 +150,29 @@ function drawRamps(ctx) {
   ctx.fillText('+1000', 380, 272);
 }
 
+function drawLanes(ctx) {
+  for (let i = 0; i < TABLE.lanes.length; i++) {
+    const ln = TABLE.lanes[i];
+    if (ln.lit) glowCircle(ctx, ln.x + ln.w / 2, ln.y + ln.h / 2, 14, CFG.COL.green, 0.9);
+    ctx.fillStyle = ln.lit ? CFG.COL.green : '#12203a';
+    ctx.strokeStyle = ln.lit ? CFG.COL.white : CFG.COL.cyan;
+    ctx.lineWidth = 2;
+    rr(ctx, ln.x, ln.y, ln.w, ln.h, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = ln.lit ? '#062b16' : CFG.COL.cyan;
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ln.label, ln.x + ln.w / 2, ln.y + ln.h / 2 + 1);
+  }
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = CFG.COL.dim;
+  ctx.font = '11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('NEO LANES +100  •  ALL THREE +1000 & MULTIPLIER UP', 240, 384);
+}
+
 function drawTargets(ctx) {
   for (let i = 0; i < TABLE.targets.length; i++) {
     const t = TABLE.targets[i];
@@ -306,19 +329,19 @@ function drawMenu(ctx, G) {
   ctx.fillText('HARBOR', 240, 348);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '15px sans-serif';
-  ctx.fillText('Dermaga Neon — pinball tiga lapis skor', 240, 380);
+  ctx.fillText('Neon Harbor — three-layer scoring pinball', 240, 380);
   ctx.fillStyle = CFG.COL.yellow;
   ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('Bumper +100  •  Ramp +1000  •  Kontainer +500', 240, 412);
-  ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 5 detik', 240, 434);
+  ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500', 240, 412);
+  ctx.fillText('Multiplier x2 → x3 → x5  •  Ball-save 5 seconds', 240, 434);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '14px sans-serif';
-  ctx.fillText('Z / ←  flipper kiri      X / →  flipper kanan', 240, 480);
-  ctx.fillText('SPASI tahan = charge launch, lepas = luncurkan', 240, 502);
-  ctx.fillText('ENTER untuk mulai', 240, 532);
+  ctx.fillText('Z / ←  left flipper      X / →  right flipper', 240, 480);
+  ctx.fillText('Hold SPACE to charge launch, release to fire', 240, 502);
+  ctx.fillText('Press ENTER to start', 240, 532);
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '12px sans-serif';
-  ctx.fillText('3 bola  •  skor maksimum teoretis 159.000 / bola', 240, 566);
+  ctx.fillText('3 balls  •  theoretical max 159,000 / ball', 240, 566);
   ctx.textAlign = 'left';
 }
 
@@ -331,13 +354,13 @@ function drawGameOver(ctx, G) {
   ctx.fillText('GAME OVER', 240, 320);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = 'bold 28px sans-serif';
-  ctx.fillText('SKOR ' + G.score.score, 240, 368);
+  ctx.fillText('SCORE ' + G.score.score, 240, 368);
   ctx.fillStyle = CFG.COL.cyan;
   ctx.font = '15px sans-serif';
-  ctx.fillText('Combo terbaik x' + G.score.bestCombo + '  •  Bola terbaik ' + G.score.maxOneBall, 240, 400);
+  ctx.fillText('Best combo x' + G.score.bestCombo + '  •  Best ball ' + G.score.maxOneBall, 240, 400);
   ctx.fillStyle = CFG.COL.white;
   ctx.font = '14px sans-serif';
-  ctx.fillText('ENTER untuk main lagi', 240, 448);
+  ctx.fillText('Press ENTER to play again', 240, 448);
   ctx.textAlign = 'left';
 }
 
@@ -347,6 +370,7 @@ function drawScene(ctx, G) {
   drawBumpers(ctx);
   drawSlings(ctx);
   drawRamps(ctx);
+  drawLanes(ctx);
   drawTargets(ctx);
   drawMultLights(ctx);
   drawDrain(ctx);

@@ -54,6 +54,12 @@ const CFG = {
     left:  { label: 'LIGHTHOUSE', x: 46,  y: 150, w: 96, h: 60, gateY: 168 },
     right: { label: 'SKILL SHOT', x: 338, y: 150, w: 96, h: 60, gateY: 168 },
   },
+  // Rollover lanes NEO (tengah meja) — bola melintas menyalakan huruf.
+  LANES: [
+    { x: 102, y: 352, w: 76, h: 16, label: 'N' },
+    { x: 202, y: 352, w: 76, h: 16, label: 'E' },
+    { x: 302, y: 352, w: 76, h: 16, label: 'O' },
+  ],
   // Drop target kontainer (3 kotak)
   TARGETS: [
     { x: 182, y: 428, w: 40, h: 20, n: 1 },
@@ -66,6 +72,8 @@ const CFG = {
     sling: 100,
     ramp: 1000,
     target: 500,
+    lane: 100,          // tiap lane NEO yang menyala
+    laneBonus: 1000,    // N+E+O lengkap
     comboBonus: 1000,   // tiap 5 combo
     skillShot: 2000,
     outlaneSave: 250,

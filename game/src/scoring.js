@@ -77,6 +77,18 @@ function newScore() {
       S.multUp();
     }
   };
+  S.laneHit = function (i) {
+    const ln = TABLE.lanes[i];
+    S.add(CFG.PTS.lane, 'LANE ' + ln.label, ln.x + ln.w / 2, ln.y - 12);
+    S.bumpCombo();
+    let lit = 0;
+    for (let k = 0; k < TABLE.lanes.length; k++) if (TABLE.lanes[k].lit) lit++;
+    if (lit >= TABLE.lanes.length) {
+      resetLanes();
+      S.add(CFG.PTS.laneBonus, 'NEO BONUS!', 240, 330);
+      S.multUp();
+    }
+  };
   S.multUp = function () {
     if (S.multIdx < CFG.MULT_STEPS.length - 1) {
       S.multIdx += 1;
@@ -100,6 +112,7 @@ function newScore() {
     S.rampL = false; S.rampR = false;
     S.syncLights();
     resetTargets();
+    resetLanes();
   };
   // Dipanggil saat bola masuk drain. Kembalikan 'saved' | 'lost' | 'over'.
   S.onDrain = function () {
@@ -116,6 +129,7 @@ function newScore() {
     S.rampL = false; S.rampR = false;
     S.syncLights();
     resetTargets();
+    resetLanes();
     return S.ballsLeft <= 0 ? 'over' : 'lost';
   };
   S.tick = function (dt) {

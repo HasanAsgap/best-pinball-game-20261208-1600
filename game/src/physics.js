@@ -7,7 +7,7 @@ function makeBall(x, y) {
   return {
     x: x, y: y, vx: 0, vy: 0, r: CFG.BALL_R,
     inPlunger: true, stuckT: 0, prevX: x, prevY: y,
-    rampCool: 0, targetCool: 0, bumperCool: 0,
+    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0,
   };
 }
 
@@ -172,6 +172,19 @@ function stepPhysics(G, dt) {
         if (G.audio) G.audio.ramp();
       }
     }
+    // Rollover lanes NEO: bola melintas di strip yang belum menyala.
+    if (b.laneCool <= 0) {
+      for (let k = 0; k < TABLE.lanes.length; k++) {
+        const ln = TABLE.lanes[k];
+        if (!ln.lit && inRect(b.x, b.y, { x: ln.x - b.r, y: ln.y - b.r, w: ln.w + b.r * 2, h: ln.h + b.r * 2 })) {
+          ln.lit = true;
+          b.laneCool = 0.25;
+          G.score.laneHit(k);
+          if (G.audio) G.audio.target();
+          break;
+        }
+      }
+    }
     // Drop target kontainer: bola menyentuh kotak yang masih berdiri.
     if (b.targetCool <= 0) {
       for (let k = 0; k < TABLE.targets.length; k++) {
@@ -201,6 +214,7 @@ function stepPhysics(G, dt) {
   if (b.bumperCool > 0) b.bumperCool -= dt;
   if (b.rampCool > 0) b.rampCool -= dt;
   if (b.targetCool > 0) b.targetCool -= dt;
+  if (b.laneCool > 0) b.laneCool -= dt;
   const sp = Math.hypot(b.vx, b.vy);
   if (sp < CFG.ANTI_STUCK_SPEED) {
     b.stuckT += dt;
