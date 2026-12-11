@@ -5,6 +5,12 @@ const CFG = {
   // Kanvas & meja
   W: 480,
   H: 800,
+  // Kanvas landscape Tier 6 (K4): meja 480x800 TIDAK berubah (fisika
+  // tetap di ruang ini), dirender di tengah kanvas 1280x800 (rasio 1,6:1
+  // = persis sel juri 768x480). Sayap kabinet kiri/kanan 400px.
+  VIEW_W: 1280,
+  VIEW_H: 800,
+  TABLE_X: 400,
   WALL: 20,            // tebal dinding luar (px dari tepi)
   TOP_Y: 96,           // garis atas area main
   // Fisika

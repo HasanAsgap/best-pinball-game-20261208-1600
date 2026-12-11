@@ -32,9 +32,10 @@
   }
   canvas {
     background: #070a1e;
-    border: 2px solid #00e5ff;
-    border-radius: 8px;
-    box-shadow: 0 0 24px rgba(0, 229, 255, 0.35);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    display: block;
     cursor: pointer;
   }
   .help {
@@ -51,7 +52,7 @@
 <body>
   <h1>NEON HARBOR</h1>
   <div class="sub">— QUESTS • WIZARD • EXTRA BALL • SPINNER • MULTIBALL —</div>
-  <canvas id="game" width="480" height="800"></canvas>
+  <canvas id="game" width="1280" height="800"></canvas>
   <div class="help">
     <b>[Z/←]</b> Left &nbsp;·&nbsp; <b>[X/→]</b> Right &nbsp;·&nbsp; <b>[SPACE]</b> Plunger
   </div>
@@ -61,7 +62,9 @@
   <script src="src/flippers.js"></script>
   <script src="src/missions.js"></script>
   <script src="src/scoring.js"></script>
-  <script src="src/render.js"></script>
+  <script src="src/renderPlayfield.js"></script>
+  <script src="src/renderEffects.js"></script>
+  <script src="src/renderCabinetHud.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/input.js"></script>
   <script src="src/main.js"></script>
