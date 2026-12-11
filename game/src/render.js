@@ -456,7 +456,7 @@ function drawLanes(ctx) {
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('NEON LANES +100  •  ALL FIVE +1000 & MULTIPLIER UP', 240, 378); // Ronde 7: 2px di bawah lane pills (bawah y368), 10px di atas banner (y388) — y376 lama menempel tepat di tepi bawah pills (0px)
+  ctx.fillText('NEON LANES +100  •  ALL FIVE +1000 & MULTIPLIER UP', 240, 384); // Ronde 7 Tier 4: y378 -> y384 (+6px dari dasar pill N E O N S, 4px di atas banner y388) — teks lama menempel tepat di tepi bawah pill (0px)
 }
 
 function drawTargets(ctx, G) {
@@ -537,7 +537,11 @@ function drawMultLights(ctx) {
 
 // Lampu EXTRA BALL (kanan atas meja): menyala hijau bila wizard pernah
 // memberi extra ball di game ini; teks "xN" menunjukkan jumlahnya.
+// Ronde 7 Tier 4: DISEMBUNYIKAN saat GAME OVER — pemain ber-EXTRA BALL x1
+// tidak boleh langsung GAME OVER (Neon §4.3); lampunya setengah tertutup
+// modal di Shot 3 Tier 3.
 function drawExtraBallLamp(ctx, G) {
+  if (G && G.state === 'gameover') return;
   const lit = G.score.extraBalls > 0;
   const x = 332, y = 118, w = 100, h = 24;
   if (lit) glowCircle(ctx, x + w / 2, y + h / 2, 16, CFG.COL.green, 0.7);
@@ -638,12 +642,51 @@ function drawKraken(ctx, G) {
   ctx.strokeStyle = CFG.COL.magenta;
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  ctx.fillStyle = CFG.COL.magenta;
-  ctx.fillRect(152, 524, 176 * Math.max(0, Math.min(1, hp / 100)), 9);
+  // Ronde 7 Tier 4: bar HP visual menyala — gradien magenta->merah +
+  // glow + garis kepala putih di ujung isi, supaya 28% terbaca sebagai
+  // BAR (bukan sekadar pil teks) di thumbnail. Isi menempel di kiri pil.
+  const hpFrac = Math.max(0, Math.min(1, hp / 100));
+  const hpW = 176 * hpFrac;
+  if (hpW > 0) {
+    ctx.save();
+    const hg = ctx.createLinearGradient(152, 0, 152 + hpW, 0);
+    hg.addColorStop(0, '#ff2d95');
+    hg.addColorStop(1, '#ff3355');
+    ctx.fillStyle = hg;
+    ctx.shadowColor = CFG.COL.magenta;
+    ctx.shadowBlur = 8;
+    ctx.fillRect(152, 524, hpW, 9);
+    ctx.restore();
+    // Garis kepala putih di ujung isi (batas 28% terbaca instan).
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(152 + hpW - 1, 524, 2, 9);
+  }
   ctx.fillStyle = CFG.COL.white;
   ctx.font = 'bold 9px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('ABYSSAL KRAKEN · PHASE ' + phase + '/3 · HP ' + hp + '%', cx, 531);
+  // Ronde 7 Tier 4: 3 pip fase di kiri pil (ruang kosong x118-148,
+  // y522-535): fase lewat = magenta penuh, fase aktif = inti putih +
+  // cincin magenta menyala, fase berikut = garis gelap.
+  for (let p = 1; p <= 3; p++) {
+    const px = 113 + p * 11;
+    ctx.beginPath();
+    ctx.arc(px, 528, 3.5, 0, Math.PI * 2);
+    if (p < phase) {
+      ctx.fillStyle = CFG.COL.magenta;
+      ctx.fill();
+    } else if (p === phase) {
+      ctx.fillStyle = '#fff3c4';
+      ctx.fill();
+      ctx.strokeStyle = CFG.COL.magenta;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(90,107,140,0.8)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
   // Tentakel: 4 kurva neon (2 kiri, 2 kanan), bergoyang halus.
   const sway = Math.sin(t * 2) * 4;
   const sway2 = Math.sin(t * 2 + 1.6) * 4;
@@ -785,6 +828,37 @@ function questDoneMap(G) {
   return done;
 }
 
+// Ronde 7 Tier 4: angka ringkas (45.000 -> "45K", 1.200.000 -> "1.2M").
+// Hanya memendekkan kelipatan bulat (100.000 untuk M, 1.000 untuk K);
+// nilai lain tetap eksak (toLocaleString) supaya tidak ada pembulatan
+// yang menyesatkan di HUD.
+function compactNum(v) {
+  if (v >= 1000000 && v % 100000 === 0) {
+    const m = v / 1000000;
+    return (Math.round(m * 10) / 10).toString().replace(/\.0$/, '') + 'M';
+  }
+  if (v >= 1000 && v % 1000 === 0) return (v / 1000) + 'K';
+  return v.toLocaleString('en-US');
+}
+
+// Ronde 7 Tier 4: progres Voyage Ladder sebagai hitungan (done, active).
+// done = 5 quest selesai + 1 bila GOLDEN (grand jackpot) dibayar.
+// active = langkah pertama yang belum selesai (0-5), -1 bila semua selesai.
+function voyageProgress(G) {
+  const done = questDoneMap(G);
+  const names = ['BEACON', 'CARGO', 'STORM', 'KRAKEN', 'ANCHOR'];
+  let n = 0, active = -1;
+  for (let i = 0; i < names.length; i++) {
+    if (done[names[i]]) n++;
+    else if (active < 0) active = i;
+  }
+  const S = G && G.score;
+  const golden = !!(S && S.grandJackpotPaid);
+  if (golden) n++;
+  else if (active < 0 && S && S.missions && S.missions.wizard) active = 5;
+  return { done: n, active: active };
+}
+
 // PIER 1 & PIER 2: isi zona mati kiri/kanan baris CONTAINERS.
 // Kiri: Night Market Stalls (SATE / KOPI / SEAFOOD). Kanan: Cargo Crane
 // + Captive Ball. Dekorasi lantai saja (tidak menyentuh fisika).
@@ -827,8 +901,10 @@ function drawPiers(ctx, G) {
     // Atap lapak: garis warna di atas kotak.
     ctx.fillStyle = st.col;
     ctx.fillRect(30, st.y, 92, 3);
-    ctx.fillStyle = st.lit ? CFG.COL.white : 'rgba(255,255,255,0.4)';
-    ctx.font = 'bold 7px sans-serif';
+    // Ronde 7 Tier 4: font 7px -> 8px + teks lapak belum menyala 0.4 ->
+    // 0.6 (kontras) — label SATE/KOPI/SEAFOOD terbaca di thumbnail.
+    ctx.fillStyle = st.lit ? CFG.COL.white : 'rgba(255,255,255,0.6)';
+    ctx.font = 'bold 8px sans-serif';
     ctx.textAlign = 'center';
     // Label: nama + ✓ bila selesai, "n/target" bila ada progres.
     const stxt = st.label + (st.lit ? ' ✓' : (st.p && st.p.count > 0 ? ' ' + st.p.count + '/' + st.p.target : ''));
@@ -890,28 +966,39 @@ function drawPiers(ctx, G) {
   ctx.textAlign = 'center';
   ctx.fillText('CRANE', 403, 480);
   ctx.globalAlpha = 1;
-  // Ronde 7 Tier 2: tag "BANK <jumlah>!" berdenyut di bawah label CRANE
-  // saat vault bankable (pot >= VAULT_MIN_BANK) — prompt BANK di dekat
-  // Pier 2. Pill ditepi-kanan di x428 (4px dari dinding lane plunger x432),
-  // melebar ke KIRI bila teks panjang (zona y486-500 kiri crane kosong).
+  // Ronde 7 Tier 4: tag BANK — HAPUS fase redup (alpha lama 0.65+0.35*sin
+  // turun ke 0.30, tag nyaris tak terbaca di Shot 2 Tier 3). Kini pill
+  // emas gelap solid + border emas terang + teks putih-kuning, denyut
+  // halus min opacity 0.92 (tidak pernah redup).
+  // AUDIT ANGKA (Neon §4.1): nilai aktual di kode = vaultPot x risk =
+  // 300.000 x 4 = 1.200.000 — klaim "1.250.000" adalah salah baca
+  // aliasing dari tag redup, BUKAN bug. Perbaikan di sini murni kontras.
   if (bankable) {
-    const btxt = 'BANK ' + (S.vaultPot * S.vaultRisk()).toLocaleString('en-US') + '!';
+    const btxt = '★ BANKED ' + (S.vaultPot * S.vaultRisk()).toLocaleString('en-US') + '! ★';
     ctx.font = 'bold 8px sans-serif';
     const bw = ctx.measureText(btxt).width + 12;
     const bx = 428 - bw;
-    const bp2 = 0.65 + 0.35 * Math.sin(t * 5);
+    const bp2 = 0.96 + 0.04 * Math.sin(t * 5);
     ctx.globalAlpha = bp2;
-    ctx.fillStyle = 'rgba(255,225,77,0.92)';
+    ctx.fillStyle = 'rgba(122,82,0,0.98)';
     rr(ctx, bx, 486, bw, 14, 7);
     ctx.fill();
-    ctx.strokeStyle = '#1a0e00';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = CFG.COL.yellow;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.fillStyle = '#1a0e00';
+    ctx.fillStyle = '#fff3c4';
     ctx.font = 'bold 8px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(btxt, bx + bw / 2, 496);
     ctx.globalAlpha = 1;
+  } else {
+    // Ronde 7 Tier 4: label kecil "BANK!" redup di bawah CRANE saat
+    // vault belum bankable — petunjuk fungsi crane (tag terang di atas
+    // menggantikannya begitu pot >= ambang).
+    ctx.fillStyle = 'rgba(255,225,77,0.55)';
+    ctx.font = 'bold 7px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BANK!', 403, 496);
   }
 }
 
@@ -1055,14 +1142,14 @@ function drawSpinner(ctx, G) {
   ctx.lineWidth = 2;
   ctx.strokeStyle = CFG.COL.orange;
   ctx.stroke();
-  // Label — Ronde 7: pindah ke y546 (dari y534). Pil HP Kraken baru
-  // (y522-535) menempati y534; label lama akan menabrak tepi bawah pil.
-  // Posisi baru: 3px di bawah pil HP, 2px di atas ujung mantel Kraken
-  // (y548) / tepi atas anchor (y548, saat boss tidak aktif).
+  // Label — Ronde 7 Tier 4: naik 8px (y546 -> y538) saat boss TIDAK
+  // aktif, supaya tidak menabrak cincin atas ikon ANCHOR (tepi atas
+  // cincin y~544). Saat boss aktif pil HP Kraken (y522-535) menempati
+  // ruang itu, jadi label tetap y546 (di bawah pil, di atas mantel y548).
   ctx.fillStyle = CFG.COL.orange;
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SPINNER +100', sp.x, sp.y + sp.r + 26);
+  ctx.fillText('SPINNER +100', sp.x, sp.y + sp.r + ((G && G.bossActive) ? 26 : 18));
 }
 
 function drawDrain(ctx, G) {
@@ -1133,6 +1220,98 @@ function drawDrain(ctx, G) {
     ctx.font = 'bold 7px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('ANCHOR SAVE POST', 240, 726);
+  }
+  // Ronde 7 Tier 4: 2 mini apron card kiri-kanan pelat DRAIN (y768-798).
+  // Zona AMAN 100% dari bola: di bawah garis pemandu bawah (ujung bawah
+  // y760 di x20/460) dan di luar jalur jatuh bola ke drain (x150-210 kiri,
+  // x300-335 kanan; lubang drain x206-274) — bola tidak pernah mencapai
+  // y768+ kecuali di dalam lubang drain (pelat x180-300). Kartu kanan
+  // berakhir x418 supaya tidak menyentuh label LAUNCH (x~423+, y780).
+  drawApronCards(ctx, G);
+}
+
+// Ronde 7 Tier 4: mini apron card sistem — VOYAGE (kiri) & JACKPOT (kanan).
+// Murni render dari state yang sudah ada; tidak menyentuh fisika/skor.
+function drawApronCards(ctx, G) {
+  const S = G && G.score;
+  if (!S) return;
+  // --- Kartu kiri: VOYAGE x/6 + 6 titik progres (emas=selesai,
+  // cyan=aktif, gelap=berikutnya). ---
+  const vp = voyageProgress(G);
+  const lx = 26, lw = 122, ly = 768, lh = 30;
+  const lg = ctx.createLinearGradient(0, ly, 0, ly + lh);
+  lg.addColorStop(0, '#3a4a6b');
+  lg.addColorStop(0.45, '#1a2438');
+  lg.addColorStop(1, '#0a0f1e');
+  ctx.fillStyle = lg;
+  rr(ctx, lx, ly, lw, lh, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,240,255,0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = CFG.COL.yellow;
+  ctx.font = 'bold 9px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(vp.done >= 6 ? 'VOYAGE 6/6 ✓' : 'VOYAGE ' + vp.done + '/6', lx + lw / 2, ly + 11);
+  for (let i = 0; i < 6; i++) {
+    const dx = lx + lw / 2 - 32 + i * 13;
+    ctx.beginPath();
+    ctx.arc(dx, ly + 22, 2.5, 0, Math.PI * 2);
+    if (i < vp.done) {
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.fill();
+    } else if (i === vp.active) {
+      ctx.fillStyle = CFG.COL.cyan;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(90,107,140,0.5)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,107,140,0.8)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+  // --- Kartu kanan: JACKPOT 750K -> PAID ✓ + 2 titik SHIELD/KICKBACK. ---
+  const rx = 336, rw = 82;
+  const rg = ctx.createLinearGradient(0, ly, 0, ly + lh);
+  rg.addColorStop(0, '#3a4a6b');
+  rg.addColorStop(0.45, '#1a2438');
+  rg.addColorStop(1, '#0a0f1e');
+  ctx.fillStyle = rg;
+  rr(ctx, rx, ly, rw, lh, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,45,149,0.4)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = CFG.COL.white;
+  ctx.font = 'bold 8px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('JACKPOT', rx + rw / 2, ly + 10);
+  if (S.grandJackpotPaid) {
+    ctx.fillStyle = CFG.COL.green;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('PAID ✓', rx + rw / 2, ly + 24);
+  } else {
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText(compactNum(CFG.GRAND_JACKPOT), rx + rw / 2, ly + 24);
+  }
+  // Indikator SHIELD / SAVES: titik hijau = kickback aktif, gelap = terpakai.
+  const kb = (typeof TABLE !== 'undefined' && TABLE.kickback) ? TABLE.kickback : { left: true, right: true };
+  const shields = [kb.left, kb.right];
+  for (let i = 0; i < 2; i++) {
+    ctx.beginPath();
+    ctx.arc(rx + rw - 16 + i * 8, ly + 6, 2.5, 0, Math.PI * 2);
+    if (shields[i]) {
+      ctx.fillStyle = CFG.COL.green;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(90,107,140,0.5)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(90,107,140,0.8)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
   }
 }
 
@@ -1290,16 +1469,35 @@ function drawVoyageLadder(ctx, G) {
     ctx.fillText(sub, x + w / 2 + 2, y + 15);
   }
   // TO BEAT 15.000.000 — pil kuning di kanan atas ladder.
-  ctx.fillStyle = 'rgba(7,11,30,0.85)';
-  rr(ctx, 330, 78, 126, 14, 7);
-  ctx.fill();
-  ctx.strokeStyle = CFG.COL.yellow;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = CFG.COL.yellow;
-  ctx.font = 'bold 10px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('TO BEAT 15,000,000', 393, 88);
+  // Ronde 7 Tier 4: saat GAME OVER dan skor akhir melampaui 15.000.000,
+  // pil berubah jadi "15M BEATEN ✓ • #1: 18.5M" (Neon §4.6: skor
+  // 17.686.900 sudah mengalahkan GULL 15.000.000, pil lama membeku).
+  // #1 18.5M = KEEPER, skor teratas tabel HARBOR LEGENDS (konstanta game).
+  const finalScore = S.finalBreakdown ? S.finalBreakdown.total : S.score;
+  const beaten = G.state === 'gameover' && finalScore > 15000000;
+  if (beaten) {
+    ctx.fillStyle = 'rgba(6,43,22,0.95)';
+    rr(ctx, 326, 78, 132, 14, 7);
+    ctx.fill();
+    ctx.strokeStyle = CFG.COL.green;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('15M BEATEN ✓ • #1: 18.5M', 392, 88);
+  } else {
+    ctx.fillStyle = 'rgba(7,11,30,0.85)';
+    rr(ctx, 330, 78, 126, 14, 7);
+    ctx.fill();
+    ctx.strokeStyle = CFG.COL.yellow;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('TO BEAT 15,000,000', 393, 88);
+  }
 }
 
 function drawHUD(ctx, G) {
@@ -1310,11 +1508,14 @@ function drawHUD(ctx, G) {
   ctx.fillStyle = CFG.COL.white;
   ctx.font = 'bold 30px sans-serif';
   ctx.fillText(S.score.toLocaleString('en-US'), 24, 40);
-  // Multiplier besar.
-  ctx.fillStyle = S.mult() >= 5 ? CFG.COL.green : S.mult() >= 3 ? CFG.COL.yellow : CFG.COL.cyan;
+  // Multiplier besar — Ronde 7 Tier 4: saat GAME OVER tampilkan END
+  // MULTIPLIER (finalBreakdown.mult) yang dipakai Final Bonus Breakdown,
+  // bukan x1 hasil reset onDrain (Neon §4.2: header x1 di atas modal x8).
+  const dispMult = (G.state === 'gameover' && S.finalBreakdown) ? S.finalBreakdown.mult : S.mult();
+  ctx.fillStyle = dispMult >= 5 ? CFG.COL.green : dispMult >= 3 ? CFG.COL.yellow : CFG.COL.cyan;
   ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('x' + S.mult(), CFG.W - 24, 40);
+  ctx.fillText('x' + dispMult, CFG.W - 24, 40);
   // Combo + ball-save + bola tersisa.
   ctx.fillStyle = CFG.COL.magenta;
   ctx.font = 'bold 15px sans-serif';
@@ -1343,18 +1544,53 @@ function drawHUD(ctx, G) {
   // +95,000 terlihat seperti bug; jackpot tetap dibayar LIGHTHOUSE dan diumumkan
   // floater "JACKPOT! +X" saat dibayar). Kanan (main normal, pot bankable):
   // prompt "BANK 1,200,000 NOW! →" emas.
-  const vaultTxt = 'VAULT ' + S.vaultPot.toLocaleString('en-US') + ' ×' + S.vaultRisk();
+  // Ronde 7 Tier 4: bentuk ringkas (45.000 -> "45K") untuk widget VAULT.
+  const vaultTxt = 'VAULT ' + compactNum(S.vaultPot) + ' ×' + S.vaultRisk();
   const bankable = S.vaultPot >= CFG.VAULT_MIN_BANK;
   const bankTxt = 'BANK ' + (S.vaultPot * S.vaultRisk()).toLocaleString('en-US') + ' NOW! →';
   if (S.missions && S.missions.wizard) {
-    ctx.fillStyle = CFG.COL.yellow;
-    ctx.font = 'bold 16px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('HARBOR LIGHT x2 • ' + Math.ceil(S.missions.wizardT) + 's', 24, 116);
+    // Ronde 7 Tier 4: saat GAME OVER timer wizard sudah berakhir — tampilkan
+    // "RUN COMPLETE" (bukan "HARBOR LIGHT x2 • 20s" yang masih aktif) dan
+    // tanpa bar timer (Neon §4.3: pemain ber-EXTRA BALL tidak boleh
+    // langsung GAME OVER dengan timer 20s menyala).
+    if (G.state === 'gameover') {
+      ctx.fillStyle = CFG.COL.green;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('RUN COMPLETE', 24, 116);
+    } else {
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('HARBOR LIGHT x2 • ' + Math.ceil(S.missions.wizardT) + 's', 24, 116);
+      // Ronde 7 Tier 4: bar progres timer visual di bawah teks (tide
+      // timer STORMLIGHT): emas menyala di atas track gelap, x24-144.
+      const wFrac = Math.max(0, Math.min(1, S.missions.wizardT / (CFG.WIZARD_T || 30)));
+      ctx.fillStyle = 'rgba(7,11,30,0.85)';
+      rr(ctx, 24, 122, 120, 5, 2);
+      ctx.fill();
+      if (wFrac > 0) {
+        ctx.fillStyle = CFG.COL.yellow;
+        rr(ctx, 24, 122, 120 * wFrac, 5, 2);
+        ctx.fill();
+      }
+    }
     ctx.fillStyle = S.grandJackpotPaid ? CFG.COL.green : CFG.COL.yellow;
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(S.grandJackpotPaid ? 'KRAKEN JACKPOT PAID ✓' : 'KRAKEN GRAND JACKPOT ' + CFG.GRAND_JACKPOT.toLocaleString('en-US'), CFG.W - 24, 116);
+    // Ronde 7 Tier 4: readout "VAULT BANKED 1.2M ✓" di bawah KRAKEN
+    // JACKPOT PAID — hanya saat bermain (bukan game over, modal menutupi
+    // y130+) dan bila sudah ada bank di game ini (vaultBanks > 0).
+    // Posisi y152: di bawah lampu EXTRA BALL (bawah y142), di atas bar
+    // BOSS (y170); busur kaca ramp kanan (alpha 0.20) lewat di belakang
+    // teks — teks digambar di atasnya, tetap terbaca.
+    if (G.state === 'playing' && S.vaultBanks > 0) {
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('VAULT BANKED ' + compactNum(S.vaultBankedLast || S.totals.vaultBanked) + ' ✓', CFG.W - 24, 152);
+    }
     ctx.textAlign = 'left';
   } else if (S.multiball) {
     ctx.fillStyle = CFG.COL.green;
@@ -1365,6 +1601,14 @@ function drawHUD(ctx, G) {
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(vaultTxt, CFG.W - 24, 116);
+    // Ronde 7 Tier 4: baris ke-2 widget VAULT — micro-prompt bank-vs-push
+    // (kiri, y132: di bawah MULTIBALL, di atas busur ramp y140, di kiri
+    // lampu multiplier x182+). Kanan tidak dipakai: lampu EXTRA BALL
+    // (x332-432, y118-142) menempati baris ke-2 kanan.
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('CRANE: BANK • PUSH: RISK', 24, 132);
     ctx.textAlign = 'left';
   } else if (G.chapter) {
     ctx.fillStyle = CFG.COL.green;
@@ -1437,21 +1681,61 @@ function drawHUD(ctx, G) {
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
   } else if (bannerKind === 'hawker') {
-    // Banner HAWKER MULTIBALL! (2.5 detik sesudah PIER 1 3/3 memicu
-    // multiball) — oranye pasar malam (tema stall SATE/KOPI/SEAFOOD).
-    ctx.fillStyle = 'rgba(255,159,28,0.30)';
-    ctx.fillRect(24, 388, CFG.W - 48, 24);
-    ctx.strokeStyle = CFG.COL.orange;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(24, 388, CFG.W - 48, 24);
-    ctx.fillStyle = CFG.COL.orange;
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.shadowColor = CFG.COL.orange;
-    ctx.shadowBlur = 12;
-    ctx.fillText('★ HAWKER MULTIBALL! ★', CFG.W / 2, 406);
-    ctx.shadowBlur = 0;
-    ctx.textAlign = 'left';
+    // Ronde 7 Tier 4: dua banner berbeda — Kraken aktif (Shot 1) vs
+    // HAWKER tanpa Kraken (Shot 4). Tier 3 memakai teks HAWKER yang sama
+    // di kedua shot (duplikasi banner, Neon §4). Pemilihan murni render:
+    // G.bossActive membedakan keduanya, tanpa ubah state/fisika.
+    if (G.bossActive) {
+      // Banner ABYSSAL KRAKEN • MULTIBALL ASSAULT! — magenta bos (Shot 1).
+      const ktxt = '★ ABYSSAL KRAKEN • MULTIBALL ASSAULT! ★';
+      ctx.fillStyle = 'rgba(255,45,149,0.30)';
+      ctx.fillRect(24, 388, CFG.W - 48, 24);
+      ctx.strokeStyle = CFG.COL.magenta;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 388, CFG.W - 48, 24);
+      ctx.fillStyle = CFG.COL.magenta;
+      ctx.font = 'bold 20px sans-serif';
+      if (ctx.measureText(ktxt).width > 420) ctx.font = 'bold 16px sans-serif';
+      if (ctx.measureText(ktxt).width > 420) ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.shadowColor = CFG.COL.magenta;
+      ctx.shadowBlur = 12;
+      ctx.fillText(ktxt, CFG.W / 2, 406);
+      ctx.shadowBlur = 0;
+      ctx.textAlign = 'left';
+    } else {
+      // Banner HAWKER MULTIBALL! (2.5 detik sesudah PIER 1 3/3 memicu
+      // multiball) — oranye pasar malam (tema stall SATE/KOPI/SEAFOOD).
+      ctx.fillStyle = 'rgba(255,159,28,0.30)';
+      ctx.fillRect(24, 388, CFG.W - 48, 24);
+      ctx.strokeStyle = CFG.COL.orange;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 388, CFG.W - 48, 24);
+      ctx.fillStyle = CFG.COL.orange;
+      ctx.font = 'bold 20px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.shadowColor = CFG.COL.orange;
+      ctx.shadowBlur = 12;
+      ctx.fillText('★ HAWKER MULTIBALL! ★', CFG.W / 2, 406);
+      ctx.shadowBlur = 0;
+      // Sub-callout Tier 4 (hanya banner HAWKER tanpa Kraken): membedakan
+      // Shot 4 dari Shot 1. Pill gelap di bawah banner (y413-427): 1px di
+      // bawah banner, 1px di atas target kontainer (y428); horizontal
+      // x~138-342, tidak menyentuh label PIER 1 (x60-92).
+      const subTxt = '3 BALLS LIVE • 1 CONTAINER TO CARGO';
+      ctx.font = 'bold 10px sans-serif';
+      const sw = ctx.measureText(subTxt).width + 16;
+      ctx.fillStyle = 'rgba(7,11,30,0.9)';
+      rr(ctx, CFG.W / 2 - sw / 2, 413, sw, 14, 7);
+      ctx.fill();
+      ctx.strokeStyle = CFG.COL.orange;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = CFG.COL.orange;
+      ctx.textAlign = 'center';
+      ctx.fillText(subTxt, CFG.W / 2, 423);
+      ctx.textAlign = 'left';
+    }
   } else if (bannerKind === 'vault') {
     // Banner VAULT BANKED! (2.5 detik sesudah crane scoop mem-BANK).
     const vtxt = '★ VAULT BANKED! +' + S.vaultBankedLast.toLocaleString('en-US') + ' ★';
@@ -1605,8 +1889,32 @@ function drawGameOver(ctx, G) {
   const S = G.score;
   const fb = S.finalBreakdown || (typeof S.computeFinalBonus === 'function' ? S.computeFinalBonus(1, false, 1) : null);
   const finalScore = fb ? fb.total : S.score;
-  // Panel kaca.
-  ctx.fillStyle = 'rgba(7,11,30,0.88)';
+  // Tabel HARBOR LEGENDS dihitung di awal (dipakai strip HARBOR HONORS
+  // di atasnya + pil TO BEAT di HUD): 5 skor target + baris pemain.
+  const legends = [
+    { name: 'KEEPER', score: 18500000 },
+    { name: 'GULL', score: 15000000 },
+    { name: 'SKIPPER', score: 12100000 },
+    { name: 'MARINA', score: 9000000 },
+    { name: 'TIDAL', score: 6000000 },
+  ];
+  const badges = ['GRAND ADMIRAL', 'ADMIRAL', 'CAPTAIN', 'COMMANDER', 'HARBOR ADMIRAL', 'DECKHAND'];
+  const rows = legends.map(function (L) { return { name: L.name, score: L.score, you: false }; });
+  rows.push({ name: 'YOU', score: finalScore, you: true });
+  rows.sort(function (a, b) { return b.score - a.score; });
+  let youIdx = 0;
+  for (let i = 0; i < rows.length; i++) if (rows[i].you) youIdx = i;
+  // Ronde 7 Tier 4: dim backdrop DI LUAR modal (strip bawah y736-800 +
+  // sisi x0-20/x460-480) supaya modal menonjol; HUD atas (y0-130) TIDAK
+  // diredupkan — multiplier akhir + RUN COMPLETE + TO BEAT harus terang.
+  ctx.fillStyle = 'rgba(3,6,14,0.55)';
+  ctx.fillRect(0, 736, CFG.W, CFG.H - 736);
+  ctx.fillRect(0, 130, 20, 606);
+  ctx.fillRect(CFG.W - 20, 130, 20, 606);
+  // Panel kaca — Ronde 7 Tier 4: opasitas 0.88 -> 0.94 (rgba(6,12,24,0.94)).
+  // Panel Tier 3 terlalu tembus: ANCHOR / N E O N S / banner HAWKER di
+  // belakang menembus angka breakdown.
+  ctx.fillStyle = 'rgba(6,12,24,0.94)';
   rr(ctx, 20, 130, 440, 606, 16);
   ctx.fill();
   ctx.strokeStyle = CFG.COL.cyan;
@@ -1636,7 +1944,9 @@ function drawGameOver(ctx, G) {
       ctx.fillStyle = CFG.COL.white;
       ctx.fillText(L.label, 60, y);
       ctx.textAlign = 'center';
-      ctx.fillStyle = CFG.COL.dim;
+      // Ronde 7 Tier 4: kolom formula (45 × 500, dst.) diterangkan dari
+      // biru-abu redup ke biru-putih kontras tinggi — terbaca <2 detik.
+      ctx.fillStyle = '#cfe6ff';
       ctx.fillText(L.detail, 240, y);
       ctx.textAlign = 'right';
       ctx.fillStyle = CFG.COL.white;
@@ -1646,9 +1956,24 @@ function drawGameOver(ctx, G) {
     ctx.fillStyle = CFG.COL.white;
     ctx.font = 'bold 15px sans-serif';
     ctx.fillText('SUBTOTAL  ' + fb.subtotal.toLocaleString('en-US'), 240, 458);
-    ctx.fillStyle = CFG.COL.dim;
-    ctx.font = '13px sans-serif';
-    ctx.fillText('× END MULTIPLIER x' + fb.mult, 240, 482);
+    // Ronde 7 Tier 4: "× END MULTIPLIER x8" dibungkus pill hijau-gelap
+    // berbingkai neon (lonjakan 2,02M -> +16,20M terbaca di thumbnail).
+    // Pill y471-491 (20px), teks putih 13px baseline y485.
+    const mtxt = '× END MULTIPLIER x' + fb.mult;
+    ctx.font = 'bold 13px sans-serif';
+    const mw = ctx.measureText(mtxt).width + 24;
+    ctx.save();
+    ctx.shadowColor = CFG.COL.green;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(6,43,22,0.95)';
+    rr(ctx, 240 - mw / 2, 471, mw, 20, 10);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = CFG.COL.green;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = CFG.COL.white;
+    ctx.fillText(mtxt, 240, 485);
     ctx.fillStyle = CFG.COL.yellow;
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText('FINAL BONUS  +' + fb.bonus.toLocaleString('en-US'), 240, 508);
@@ -1660,26 +1985,43 @@ function drawGameOver(ctx, G) {
   ctx.moveTo(60, 528);
   ctx.lineTo(420, 528);
   ctx.stroke();
+  // Ronde 7 Tier 4: strip HARBOR HONORS / RUN BADGES di atas Harbor
+  // Legends — 5 chip dari state yang sudah ada (bukan angka hardcode):
+  // VOYAGE x/6, KRAKEN x/3 fase, WIZARD x(end mult), VAULT x (bank),
+  // badge + rank pemain. Chip y535-551 (16px), judul Legends turun 18px.
+  if (fb) {
+    const vp = voyageProgress(G);
+    const phases = Math.round(fb.lines[3].value / CFG.PTS.krakenPhase);
+    const chips = [
+      'VOYAGE ' + vp.done + '/6',
+      'KRAKEN ' + phases + '/3',
+      'WIZARD x' + fb.mult,
+      'VAULT ' + compactNum(S.totals.vaultBanked),
+      badges[youIdx] + ' #' + (youIdx + 1),
+    ];
+    ctx.font = 'bold 9px sans-serif';
+    for (let i = 0; i < chips.length; i++) {
+      const cx0 = 60 + i * 73;
+      ctx.fillStyle = 'rgba(7,11,30,0.9)';
+      rr(ctx, cx0, 535, 67, 16, 8);
+      ctx.fill();
+      ctx.strokeStyle = CFG.COL.yellow;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.textAlign = 'center';
+      ctx.fillText(chips[i], cx0 + 67 / 2, 546);
+    }
+  }
   // Tabel HARBOR LEGENDS (5 skor target jutaan + baris pemain, diurutkan).
   ctx.fillStyle = CFG.COL.cyan;
   ctx.font = 'bold 14px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('— HARBOR LEGENDS —', 240, 552);
-  const legends = [
-    { name: 'KEEPER', score: 18500000 },
-    { name: 'GULL', score: 15000000 },
-    { name: 'SKIPPER', score: 12100000 },
-    { name: 'MARINA', score: 9000000 },
-    { name: 'TIDAL', score: 6000000 },
-  ];
-  const badges = ['GRAND ADMIRAL', 'ADMIRAL', 'CAPTAIN', 'COMMANDER', 'HARBOR ADMIRAL', 'DECKHAND'];
-  const rows = legends.map(function (L) { return { name: L.name, score: L.score, you: false }; });
-  rows.push({ name: 'YOU', score: finalScore, you: true });
-  rows.sort(function (a, b) { return b.score - a.score; });
+  ctx.fillText('— HARBOR LEGENDS —', 240, 570);
   ctx.font = '13px sans-serif';
   for (let i = 0; i < rows.length; i++) {
     const R = rows[i];
-    const y = 576 + i * 20;
+    const y = 594 + i * 20;
     if (R.you) {
       ctx.fillStyle = 'rgba(255,225,77,0.18)';
       rr(ctx, 28, y - 13, 424, 18, 6);
