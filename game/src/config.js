@@ -99,6 +99,7 @@ const CFG = {
     inlane: 100,        // tiap inlane menyala
     inlaneBonus: 500,   // kedua inlane menyala
     grandJackpot: 750000, // LIGHTHOUSE saat wizard: KRAKEN GRAND JACKPOT (flat, tanpa pengali)
+    krakenPhase: 250000, // bonus akhir per fase Kraken yang dikalahkan (3 fase = 750.000 = grand jackpot; dipakai Final Bonus Breakdown ronde 7, bukan skor mid-game)
   },
   // Grand jackpot: LIGHTHOUSE ramp saat wizard aktif membayar 750.000 flat.
   GRAND_JACKPOT: 750000,

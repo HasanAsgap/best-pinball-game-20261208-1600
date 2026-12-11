@@ -22,6 +22,12 @@ function newScore() {
     ballNo: 1,
     jackpotBurstT: 0, // detik tersisa banner GRAND JACKPOT besar di tengah meja
     kickbackBurstT: 0, // detik tersisa banner KICKBACK SAVE! besar di tengah meja
+    wizardBurstT: 0, // detik tersisa banner WIZARD MODE di tengah meja (ronde 7: ganti floater pill yang menabrak ramp)
+    // Total game (ronde 7, Final Bonus Breakdown): hitungan mentah satu game
+    // penuh — TIDAK mengubah nilai skor mid-game (hanya dibaca saat game over).
+    totals: { containers: 0, laneHits: 0, laneCompletions: 0, ramps: 0, vaultBanked: 0 },
+    finalBonus: 0,      // bonus akhir game (0 sampai game over)
+    finalBreakdown: null, // rincian bonus akhir (diisi finalizeBonus saat game over)
     ballSaveT: 0,
     launchT: 99,
     skillDone: false,
@@ -146,6 +152,7 @@ function newScore() {
     S.add(CFG.PTS.ramp, which === 'left' ? 'LIGHTHOUSE' : 'SKILL SHOT',
       rp.x + rp.w / 2, rp.y + rp.h + 14);
     S.bumpCombo();
+    S.totals.ramps += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
     // Skill shot: ramp kanan dalam jendela sesudah launch.
     if (which === 'right' && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
@@ -183,6 +190,7 @@ function newScore() {
     const t = TABLE.targets[i];
     S.add(CFG.PTS.target, 'CONTAINER ' + t.n, t.x + t.w / 2, t.y - 12);
     S.bumpCombo();
+    S.totals.containers += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
     // Quest CARGO: tiap kontainer yang jatuh = 1 progres (5 = selesai).
     if (S.missions) S.missions.progress('cargo');
     let down = 0;
@@ -196,6 +204,7 @@ function newScore() {
     const ln = TABLE.lanes[i];
     S.add(CFG.PTS.lane, 'LANE ' + ln.label, ln.x + ln.w / 2, ln.y - 12);
     S.bumpCombo();
+    S.totals.laneHits += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
     // Skill lane (S, ujung kanan): kena dalam jendela skill = skill shot.
     if (ln.skill && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
@@ -207,6 +216,7 @@ function newScore() {
     if (lit >= TABLE.lanes.length) {
       resetLanes();
       S.add(CFG.PTS.laneBonus, 'NEON BONUS!', 240, 330);
+      S.totals.laneCompletions += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
       S.multUp();
       // NEON lengkap menyalakan MULTIBALL (bila belum aktif).
       S.requestMultiball();
@@ -293,10 +303,45 @@ function newScore() {
     S.endMultiball();
     return S.ballsLeft <= 0 ? 'over' : 'lost';
   };
+  // Final Bonus Breakdown (ronde 7): bonus akhir game ala pinball klasik —
+  // dihitung dari hitungan mentah satu game penuh, dikali END MULTIPLIER,
+  // lalu DITAMBAHKAN ke skor sekali saat game over. Murni aditif: tidak
+  // mengubah satu pun nilai skor mid-game yang dikunci 19 tes headless
+  // (semua hitungan mid-game tetap persis; bonus hanya muncul di 'over').
+  // KRAKEN PHASES: grand jackpot dibayar = Kraken kalah = 3 fase;
+  // bila tidak, fase yang sudah dilewati = bossPhase - 1 saat boss aktif.
+  S.computeFinalBonus = function (endMult, bossActive, bossPhase) {
+    const T = S.totals;
+    const phases = S.grandJackpotPaid ? 3 : (bossActive ? Math.max(0, (bossPhase || 1) - 1) : 0);
+    const lines = [
+      { label: 'CONTAINERS', detail: T.containers + ' × 500', value: T.containers * CFG.PTS.target },
+      { label: 'NEON LANES', detail: T.laneHits + ' × 100 + ' + T.laneCompletions + ' × 1000', value: T.laneHits * CFG.PTS.lane + T.laneCompletions * CFG.PTS.laneBonus },
+      { label: 'RAMPS', detail: T.ramps + ' × 1000', value: T.ramps * CFG.PTS.ramp },
+      { label: 'KRAKEN PHASES', detail: phases + ' × 250,000', value: phases * CFG.PTS.krakenPhase },
+      { label: 'MAX COMBO', detail: 'x' + S.bestCombo + ' × 1000', value: S.bestCombo * CFG.PTS.comboBonus },
+      { label: 'VAULT BANKED', detail: '—', value: T.vaultBanked },
+    ];
+    let subtotal = 0;
+    for (let i = 0; i < lines.length; i++) subtotal += lines[i].value;
+    const mult = Math.max(1, endMult || 1);
+    const bonus = subtotal * mult;
+    return { lines: lines, subtotal: subtotal, mult: mult, bonus: bonus, total: S.score + bonus };
+  };
+  // Dipanggil main.js handleDrain saat onDrain mengembalikan 'over'.
+  // Menetapkan S.finalBreakdown + menambah bonus ke S.score (sekali).
+  S.finalizeBonus = function (endMult, bossActive, bossPhase) {
+    if (S.finalBreakdown) return S.finalBreakdown; // sekali per game
+    const fb = S.computeFinalBonus(endMult, bossActive, bossPhase);
+    S.finalBonus = fb.bonus;
+    S.finalBreakdown = fb;
+    S.score += fb.bonus;
+    return fb;
+  };
   S.tick = function (dt) {
     if (S.ballSaveT > 0) S.ballSaveT -= dt;
     if (S.jackpotBurstT > 0) S.jackpotBurstT -= dt;
     if (S.kickbackBurstT > 0) S.kickbackBurstT -= dt;
+    if (S.wizardBurstT > 0) S.wizardBurstT -= dt;
     S.launchT += dt;
     if (S.missions) S.missions.tick(dt);
     for (let i = S.floaters.length - 1; i >= 0; i--) {

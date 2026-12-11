@@ -60,11 +60,13 @@ const TABLE = {
   // Spinner — roda putar (sudut lengan + kecepatan putar, radian/detik).
   spinner: { x: CFG.SPINNER.x, y: CFG.SPINNER.y, r: CFG.SPINNER.r, angle: 0, spin: 0 },
   // Lampu tangga multiplier (x2 / x4 / x6 / x8) di atas meja.
+  // Ronde 7: turun ke y140/134 — baris status HUD pindah ke y116, lampu
+  // lama di y130/124 menabrak tepi bawah teks status (Neon §1).
   multLights: [
-    { label: 'x2', x: 182, y: 130, lit: false },
-    { label: 'x4', x: 222, y: 124, lit: false },
-    { label: 'x6', x: 258, y: 124, lit: false },
-    { label: 'x8', x: 298, y: 130, lit: false },
+    { label: 'x2', x: 182, y: 140, lit: false },
+    { label: 'x4', x: 222, y: 134, lit: false },
+    { label: 'x6', x: 258, y: 134, lit: false },
+    { label: 'x8', x: 298, y: 140, lit: false },
   ],
   // KICKBACK laser shields di outlane (kiri cyan, kanan amber).
   // Aktif = menyelamatkan bola dari drain (sekali pakai, recharge via

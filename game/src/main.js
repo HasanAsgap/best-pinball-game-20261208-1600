@@ -172,7 +172,13 @@ function maybeReplunger() {
 
 function handleDrain() {
   G.drained = false;
+  // Ronde 7: tangkap END MULTIPLIER sebelum onDrain me-reset-nya —
+  // Final Bonus Breakdown dikali pengali akhir ini (hingga x8).
+  const endMult = G.score.mult();
   const res = G.score.onDrain();
+  if (res === 'over') {
+    G.score.finalizeBonus(endMult, G.bossActive, G.bossPhase);
+  }
   if (res === 'saved') {
     if (G.audio) G.audio.saved();
     resetBallToPlunger();

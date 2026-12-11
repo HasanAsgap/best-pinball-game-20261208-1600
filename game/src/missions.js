@@ -76,7 +76,9 @@ function newMissions(S) {
     S.grandJackpotPaid = false;
     // Wizard memberi 1 extra ball (maks EXTRA_BALL_MAX per game).
     S.awardExtraBall();
-    S.floaters.push({ x: 240, y: 250, txt: 'HARBOUR LIGHT — ALL SCORES x2!', t: 2.2 });
+    // Ronde 7: pengumuman wizard jadi BANNER tengah (wizardBurstT, digambar
+    // drawHUD) — floater lama di (240,250) menabrak busur ramp; dihapus.
+    S.wizardBurstT = 2.5;
   };
 
   M.tick = function (dt) {
@@ -90,7 +92,9 @@ function newMissions(S) {
           M.quests[QUEST_DEFS[i].id] = { count: 0, done: false };
         }
         M.bumpersHit = {};
-        S.floaters.push({ x: 240, y: 250, txt: 'WIZARD OVER', t: 1.4 });
+        // Ronde 7: floater di (240,340) — di bawah busur ramp (ujung bawah
+        // busur y≈272) supaya tidak menabrak rel saat naik.
+        S.floaters.push({ x: 240, y: 340, txt: 'WIZARD OVER', t: 1.4 });
       }
     }
   };
