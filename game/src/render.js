@@ -793,19 +793,30 @@ function drawPiers(ctx, G) {
   // (SATE=BEACON, KOPI=CARGO, SEAFOOD=STORM), crane menyala saat KRAKEN
   // selesai. Lapak yang belum menyala diredupkan supaya progresi terbaca.
   const done = questDoneMap(G);
+  // Ronde 7 Tier 2: progres count per quest (untuk label stall "SATE 2/3").
+  const prog = {};
+  if (G && G.score && G.score.missions && typeof G.score.missions.hudRows === 'function') {
+    const rows = G.score.missions.hudRows();
+    for (let i = 0; i < rows.length; i++) prog[rows[i].name] = rows[i];
+  }
+  const t = (G && G.time) || 0;
   // --- PIER 1 (kiri): 3 lapak pasar malam ---
   ctx.fillStyle = CFG.COL.yellow;
   ctx.font = 'bold 9px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('PIER 1', 76, 424);
   const stalls = [
-    { y: 430, label: 'SATE', col: '#ff9f1c', lit: !!done.BEACON },
-    { y: 446, label: 'KOPI', col: '#00f0ff', lit: !!done.CARGO },
-    { y: 462, label: 'SEAFOOD', col: '#ff2d95', lit: !!done.STORM },
+    { y: 430, label: 'SATE', col: '#ff9f1c', lit: !!done.BEACON, p: prog.BEACON },
+    { y: 446, label: 'KOPI', col: '#00f0ff', lit: !!done.CARGO, p: prog.CARGO },
+    { y: 462, label: 'SEAFOOD', col: '#ff2d95', lit: !!done.STORM, p: prog.STORM },
   ];
   for (let i = 0; i < stalls.length; i++) {
     const st = stalls[i];
-    if (st.lit) glowCircle(ctx, 76, st.y + 6, 14, st.col, 0.7);
+    // Ronde 7 Tier 2: lapak "hidup" — glow berdenyut saat selesai, glow
+    // redup saat ada progres (count > 0) — progresi quest terbaca langsung.
+    const pulse = 0.55 + 0.3 * Math.sin(t * 4 + i * 1.6);
+    if (st.lit) glowCircle(ctx, 76, st.y + 6, 14, st.col, pulse);
+    else if (st.p && st.p.count > 0) glowCircle(ctx, 76, st.y + 6, 12, st.col, 0.3);
     ctx.fillStyle = st.lit ? 'rgba(18,32,58,0.95)' : 'rgba(18,32,58,0.55)';
     ctx.strokeStyle = st.col;
     ctx.globalAlpha = st.lit ? 1 : 0.45;
@@ -819,7 +830,9 @@ function drawPiers(ctx, G) {
     ctx.fillStyle = st.lit ? CFG.COL.white : 'rgba(255,255,255,0.4)';
     ctx.font = 'bold 7px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(st.label, 76, st.y + 10);
+    // Label: nama + ✓ bila selesai, "n/target" bila ada progres.
+    const stxt = st.label + (st.lit ? ' ✓' : (st.p && st.p.count > 0 ? ' ' + st.p.count + '/' + st.p.target : ''));
+    ctx.fillText(stxt, 76, st.y + 10);
     ctx.globalAlpha = 1;
   }
   // --- PIER 2 (kanan): Cargo Crane + Captive Ball ---
@@ -829,6 +842,14 @@ function drawPiers(ctx, G) {
   ctx.fillText('PIER 2', 403, 424);
   const craneLit = !!done.KRAKEN;
   if (craneLit) glowCircle(ctx, 403, 448, 18, CFG.COL.orange, 0.7);
+  // Ronde 7 Tier 2: crane berdenyut EMAS saat vault bankable (pot >=
+  // VAULT_MIN_BANK) — isyarat visual "saatnya BANK" di dekat Pier 2.
+  const S = G ? G.score : null;
+  const bankable = !!(S && S.vaultPot >= CFG.VAULT_MIN_BANK);
+  if (bankable) {
+    const bp = 0.5 + 0.35 * Math.sin(t * 5);
+    glowCircle(ctx, 403, 448, 24, CFG.COL.yellow, bp);
+  }
   ctx.globalAlpha = craneLit ? 1 : 0.55;
   ctx.strokeStyle = CFG.COL.orange;
   ctx.lineWidth = 3;
@@ -869,6 +890,29 @@ function drawPiers(ctx, G) {
   ctx.textAlign = 'center';
   ctx.fillText('CRANE', 403, 480);
   ctx.globalAlpha = 1;
+  // Ronde 7 Tier 2: tag "BANK <jumlah>!" berdenyut di bawah label CRANE
+  // saat vault bankable (pot >= VAULT_MIN_BANK) — prompt BANK di dekat
+  // Pier 2. Pill ditepi-kanan di x428 (4px dari dinding lane plunger x432),
+  // melebar ke KIRI bila teks panjang (zona y486-500 kiri crane kosong).
+  if (bankable) {
+    const btxt = 'BANK ' + (S.vaultPot * S.vaultRisk()).toLocaleString('en-US') + '!';
+    ctx.font = 'bold 8px sans-serif';
+    const bw = ctx.measureText(btxt).width + 12;
+    const bx = 428 - bw;
+    const bp2 = 0.65 + 0.35 * Math.sin(t * 5);
+    ctx.globalAlpha = bp2;
+    ctx.fillStyle = 'rgba(255,225,77,0.92)';
+    rr(ctx, bx, 486, bw, 14, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#1a0e00';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#1a0e00';
+    ctx.font = 'bold 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(btxt, bx + bw / 2, 496);
+    ctx.globalAlpha = 1;
+  }
 }
 
 // Inlane rollover di atas flipper + label OUTLANE di kanal luar.
@@ -1293,6 +1337,15 @@ function drawHUD(ctx, G) {
   // Ronde 7: baris status pindah y108 → y116 — lampu multiplier pindah ke
   // y134/140 (Neon §1: tepi atas baris status lama terpotong garis cyan
   // dinding atas y96 + glow lampu). Ejaan HARBOUR → HARBOR (disamakan).
+  // CARGO VAULT (ronde 7 Tier 2): pot + risk selalu terlihat di baris status.
+  // Kiri (main normal): "VAULT 1,234,567 ×4" emas bila pot > 0, "VAULT 0" redup bila 0.
+  // Kanan (multiball): VAULT menggantikan "JACKPOT 5,000" (Neon: 5000 di sebelah
+  // +95,000 terlihat seperti bug; jackpot tetap dibayar LIGHTHOUSE dan diumumkan
+  // floater "JACKPOT! +X" saat dibayar). Kanan (main normal, pot bankable):
+  // prompt "BANK 1,200,000 NOW! →" emas.
+  const vaultTxt = 'VAULT ' + S.vaultPot.toLocaleString('en-US') + ' ×' + S.vaultRisk();
+  const bankable = S.vaultPot >= CFG.VAULT_MIN_BANK;
+  const bankTxt = 'BANK ' + (S.vaultPot * S.vaultRisk()).toLocaleString('en-US') + ' NOW! →';
   if (S.missions && S.missions.wizard) {
     ctx.fillStyle = CFG.COL.yellow;
     ctx.font = 'bold 16px sans-serif';
@@ -1309,14 +1362,29 @@ function drawHUD(ctx, G) {
     ctx.textAlign = 'left';
     ctx.fillText('MULTIBALL', 24, 116);
     ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText('JACKPOT ' + S.jackpot.toLocaleString('en-US'), CFG.W - 24, 116);
+    ctx.fillText(vaultTxt, CFG.W - 24, 116);
     ctx.textAlign = 'left';
   } else if (G.chapter) {
     ctx.fillStyle = CFG.COL.green;
     ctx.font = 'bold 15px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(G.chapter, CFG.W / 2, 116);
+    ctx.textAlign = 'left';
+  } else {
+    // Main normal: kiri = vault pot × risk, kanan = prompt BANK bila bankable.
+    ctx.fillStyle = S.vaultPot > 0 ? CFG.COL.yellow : CFG.COL.dim;
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(vaultTxt, 24, 116);
+    if (bankable) {
+      ctx.fillStyle = CFG.COL.yellow;
+      ctx.font = 'bold 14px sans-serif';
+      if (ctx.measureText(bankTxt).width > 210) ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(bankTxt, CFG.W - 24, 116);
+    }
     ctx.textAlign = 'left';
   }
   // Bar BOSS (hanya saat Kraken aktif): nomor boss + HP + bounty.
@@ -1338,11 +1406,22 @@ function drawHUD(ctx, G) {
     ctx.fillText('HIT TENTACLES & SPINNER FOR +' + CFG.GRAND_JACKPOT.toLocaleString('en-US') + ' BOUNTY!', 24, 182);
     ctx.textAlign = 'left';
   }
+  // Banner tengah — SATU banner saja (prioritas: jackpot > vault > kickback > wizard),
+  // selalu di slot y388-412 (di dalam dinding cyan, 10px di bawah teks NEON LANES).
+  // Ronde 7 Tier 2: slot kedua y436 DIHAPUS — banner di y436 menutupi label
+  // SATE/KOPI/SEAFOOD PIER 1 (terlihat di shot 02 Tier 1). Bila dua event
+  // bersamaan, yang prioritas lebih rendah ditekan (infonya tetap ada: wizard
+  // di status row y116, kickback di floater +25,000, vault di HUD).
+  let bannerKind = null;
+  if (S.jackpotBurstT > 0) bannerKind = 'jackpot';
+  else if (S.vaultBankedT > 0) bannerKind = 'vault';
+  else if (S.kickbackBurstT > 0) bannerKind = 'kickback';
+  else if (S.wizardBurstT > 0) bannerKind = 'wizard';
   // Banner KRAKEN GRAND JACKPOT besar di tengah meja (2.5 detik sesudah dibayar).
   // Ronde 7: banner MENYEMPIT ke x24-456 (di dalam dinding cyan) + tinggi
   // 28→24 (y388-412) + teks y406. Lebar penuh lama meluber keluar dinding
   // cyan dan tepi atas memotong teks "NEON LANES +100" (Neon §1).
-  if (S.jackpotBurstT > 0) {
+  if (bannerKind === 'jackpot') {
     ctx.fillStyle = 'rgba(255,45,149,0.30)';
     ctx.fillRect(24, 388, CFG.W - 48, 24);
     ctx.strokeStyle = CFG.COL.yellow;
@@ -1356,51 +1435,55 @@ function drawHUD(ctx, G) {
     ctx.fillText('★ KRAKEN GRAND JACKPOT +' + CFG.GRAND_JACKPOT.toLocaleString('en-US') + '! ★', CFG.W / 2, 406);
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
-  }
-  // Banner KICKBACK SAVE! besar (2 detik sesudah shield menyelamatkan bola).
-  // Bila banner jackpot juga aktif, kickback turun ke y 436 (tidak menumpuk).
-  // Ronde 7: sama seperti jackpot — inset x24-456, tinggi 24px.
-  if (S.kickbackBurstT > 0) {
-    const ky = S.jackpotBurstT > 0 ? 436 : 388;
+  } else if (bannerKind === 'vault') {
+    // Banner VAULT BANKED! (2.5 detik sesudah crane scoop mem-BANK).
+    const vtxt = '★ VAULT BANKED! +' + S.vaultBankedLast.toLocaleString('en-US') + ' ★';
+    ctx.fillStyle = 'rgba(255,225,77,0.30)';
+    ctx.fillRect(24, 388, CFG.W - 48, 24);
+    ctx.strokeStyle = CFG.COL.yellow;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 388, CFG.W - 48, 24);
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 20px sans-serif';
+    if (ctx.measureText(vtxt).width > 420) ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = CFG.COL.yellow;
+    ctx.shadowBlur = 12;
+    ctx.fillText(vtxt, CFG.W / 2, 406);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+  } else if (bannerKind === 'kickback') {
+    // Banner KICKBACK SAVE! besar (2 detik sesudah shield menyelamatkan bola).
     ctx.fillStyle = 'rgba(0,240,255,0.30)';
-    ctx.fillRect(24, ky, CFG.W - 48, 24);
+    ctx.fillRect(24, 388, CFG.W - 48, 24);
     ctx.strokeStyle = CFG.COL.cyan;
     ctx.lineWidth = 2;
-    ctx.strokeRect(24, ky, CFG.W - 48, 24);
+    ctx.strokeRect(24, 388, CFG.W - 48, 24);
     ctx.fillStyle = CFG.COL.cyan;
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'center';
     ctx.shadowColor = CFG.COL.cyan;
     ctx.shadowBlur = 12;
-    ctx.fillText('⚡ KICKBACK SAVE! +25,000 ⚡', CFG.W / 2, ky + 18);
+    ctx.fillText('⚡ KICKBACK SAVE! +25,000 ⚡', CFG.W / 2, 406);
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
-  }
-  // Banner WIZARD MODE besar (2.5 detik sesudah wizard dimulai) —
-  // Ronde 7: menggantikan floater pill "WIZARD MODE: GOLDEN HARBOR
-  // JACKPOT +750,000!" yang menabrak kedua busur ramp (Neon §1, SS2).
-  // Slot: y388 bila tidak ada banner lain, y436 bila tepat satu banner
-  // lain aktif; disembunyikan bila jackpot + kickback sama-sama aktif
-  // (status row y116 sudah mengumumkan wizard).
-  if (S.wizardBurstT > 0) {
-    let wy = 388;
-    if (S.jackpotBurstT > 0 && S.kickbackBurstT > 0) wy = -1;
-    else if (S.jackpotBurstT > 0 || S.kickbackBurstT > 0) wy = 436;
-    if (wy > 0) {
-      ctx.fillStyle = 'rgba(255,225,77,0.28)';
-      ctx.fillRect(24, wy, CFG.W - 48, 24);
-      ctx.strokeStyle = CFG.COL.yellow;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(24, wy, CFG.W - 48, 24);
-      ctx.fillStyle = CFG.COL.yellow;
-      ctx.font = 'bold 15px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.shadowColor = CFG.COL.yellow;
-      ctx.shadowBlur = 10;
-      ctx.fillText('★ WIZARD MODE: GOLDEN HARBOR — ALL SCORES x2! ★', CFG.W / 2, wy + 17);
-      ctx.shadowBlur = 0;
-      ctx.textAlign = 'left';
-    }
+  } else if (bannerKind === 'wizard') {
+    // Banner WIZARD MODE besar (2.5 detik sesudah wizard dimulai) —
+    // Ronde 7: menggantikan floater pill "WIZARD MODE: GOLDEN HARBOR
+    // JACKPOT +750,000!" yang menabrak kedua busur ramp (Neon §1, SS2).
+    ctx.fillStyle = 'rgba(255,225,77,0.28)';
+    ctx.fillRect(24, 388, CFG.W - 48, 24);
+    ctx.strokeStyle = CFG.COL.yellow;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 388, CFG.W - 48, 24);
+    ctx.fillStyle = CFG.COL.yellow;
+    ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = CFG.COL.yellow;
+    ctx.shadowBlur = 10;
+    ctx.fillText('★ WIZARD MODE: GOLDEN HARBOR — ALL SCORES x2! ★', CFG.W / 2, 405);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
   }
   // Teks skor melayang — digeser 28px ke atas supaya tidak menutupi
   // label ANCHOR / CONTAINERS +500 di bawahnya.
@@ -1479,6 +1562,12 @@ function drawMenu(ctx, G) {
   ctx.fillStyle = CFG.COL.dim;
   ctx.font = '12px sans-serif';
   ctx.fillText('3 balls  •  KRAKEN GRAND JACKPOT 750,000', 240, 698);
+  // Ronde 7 Tier 2: CARGO VAULT — bank-or-carry via PIER 2 CRANE.
+  ctx.fillStyle = CFG.COL.yellow;
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('CARGO VAULT: hits feed the vault — PIER 2 CRANE banks it', 240, 720);
+  ctx.fillStyle = CFG.COL.cyan;
+  ctx.fillText('Risk x1→x4 with quests done. Drain loses it (ANCHOR saves it).', 240, 742);
   ctx.textAlign = 'left';
 }
 

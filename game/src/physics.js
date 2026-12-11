@@ -7,7 +7,7 @@ function makeBall(x, y) {
   return {
     x: x, y: y, vx: 0, vy: 0, r: CFG.BALL_R,
     inPlunger: true, stuckT: 0, prevX: x, prevY: y,
-    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0, spinnerCool: 0, inlaneCool: 0, slingCool: 0,
+    rampCool: 0, targetCool: 0, bumperCool: 0, laneCool: 0, spinnerCool: 0, inlaneCool: 0, slingCool: 0, craneCool: 0, // ronde 7 Tier 2: cooldown scoop crane
     trail: [], // jejak gerak bola ini (14 frame, digambar render)
   };
 }
@@ -243,6 +243,20 @@ function stepPhysics(G, dt) {
           }
         }
       }
+      // PIER 2 CRANE scoop (ronde 7 Tier 2): bola UTAMA (G.ball) masuk zona
+      // kait/captive ball -> BANK vault pot x risk (hanya bila pot >=
+      // VAULT_MIN_BANK; bila di bawah ambang, bola lewat begitu saja).
+      // Sensor PASIF: bola TIDAK dipantulkan/diubah kecepatannya — hanya
+      // deteksi posisi, seperti rollover lane. HANYA bola utama yang bisa
+      // mem-BANK (b === G.ball) — bola multiball lain yang nyasar ke crane
+      // TIDAK mem-BANK (mencegah bank liar di jendela "GRAND JACKPOT only
+      // once" tes headless: bola multiball bebas yang nyasar ke crane).
+      // Cooldown 1 detik supaya bola yang menginap di zona tidak mem-BANK
+      // berulang.
+      if (b === G.ball && b.craneCool <= 0 && inRect(b.x, b.y, CFG.CRANE_SCOOP)) {
+        b.craneCool = 1.0;
+        if (G.score.craneScoop() && G.audio) G.audio.ramp();
+      }
       // KICKBACK laser shield: bola masuk outlane saat shield aktif ->
       // ditembak ke atas (bukan drain), +25.000 flat, shield terpakai.
       // CATATAN: vy = -900 px/detik (bukan -15 — di mesin ini gravitasi
@@ -286,6 +300,7 @@ function stepPhysics(G, dt) {
     if (b.spinnerCool > 0) b.spinnerCool -= dt;
     if (b.inlaneCool > 0) b.inlaneCool -= dt;
     if (b.slingCool > 0) b.slingCool -= dt;
+    if (b.craneCool > 0) b.craneCool -= dt; // ronde 7 Tier 2
     const sp = Math.hypot(b.vx, b.vy);
     if (sp < CFG.ANTI_STUCK_SPEED) {
       b.stuckT += dt;

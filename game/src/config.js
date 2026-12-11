@@ -103,6 +103,18 @@ const CFG = {
   },
   // Grand jackpot: LIGHTHOUSE ramp saat wizard aktif membayar 750.000 flat.
   GRAND_JACKPOT: 750000,
+  // CARGO VAULT (ronde 7 Tier 2): bank-or-carry aditif via PIER 2 CRANE.
+  // Side-ledger murni — TIDAK mengubah satu pun nilai base scoring.
+  // Pot mengakumulasi nilai paralel (5x nilai dasar tiap hit); bank =
+  // pot x risk (risk 1x-4x dari jumlah quest yang sedang selesai).
+  // Bank hanya bila pot >= 100.000 (hindari spam callout kecil).
+  VAULT_ACCRUAL_X: 5,    // pengali akrual pot per hit (5x nilai dasar)
+  VAULT_QUEST_BONUS: 25000, // pot bertambah tiap quest selesai (stall PIER 1)
+  VAULT_MIN_BANK: 100000,   // pot minimum supaya crane scoop mem-BANK
+  // Scoop PIER 2 CRANE: zona sensor pasif di sekitar kait + captive ball
+  // (x392-428, y440-476) — bola masuk = BANK. Bukan collider (bola lewat
+  // bebas, tidak dipantulkan); tidak mengubah geometri meja yang ada.
+  CRANE_SCOOP: { x: 392, y: 440, w: 36, h: 36 },
   // Spinner: roda putar di tengah meja bawah — bola yang menyentuhnya
   // memutar roda (+100 per putaran) dan mendapat tendangan tangensial.
   SPINNER: { x: 240, y: 500, r: 20 },

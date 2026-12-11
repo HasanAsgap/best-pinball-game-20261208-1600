@@ -28,6 +28,14 @@ function newScore() {
     totals: { containers: 0, laneHits: 0, laneCompletions: 0, ramps: 0, vaultBanked: 0 },
     finalBonus: 0,      // bonus akhir game (0 sampai game over)
     finalBreakdown: null, // rincian bonus akhir (diisi finalizeBonus saat game over)
+    // CARGO VAULT (ronde 7 Tier 2): side-ledger bank-or-carry. vaultPot
+    // BUKAN bagian dari S.score (nilai paralel); baru jadi skor saat di-BANK
+    // via crane scoop (craneScoop). Drain sebelum bank = pot hangus, kecuali
+    // quest ANCHOR selesai (pot carry ke bola berikutnya).
+    vaultPot: 0,        // pot belum di-bank (paralel, bukan skor)
+    vaultBanks: 0,      // jumlah bank dalam game ini
+    vaultBankedT: 0,    // detik tersisa banner VAULT BANKED! di tengah meja
+    vaultBankedLast: 0, // payout bank terakhir (untuk banner)
     ballSaveT: 0,
     launchT: 99,
     skillDone: false,
@@ -76,10 +84,46 @@ function newScore() {
       S.tally.combo += CFG.PTS.comboBonus;
     }
   };
+  // CARGO VAULT: tambah nilai paralel ke pot (BUKAN skor). Dipanggil tiap
+  // hit scoring dengan nilai dasar x VAULT_ACCRUAL_X. Tidak menyentuh
+  // S.score / S.oneBall / S.lastGain — 19 tes headless tidak terpengaruh.
+  S.vaultAdd = function (base) {
+    S.vaultPot += base * CFG.VAULT_ACCRUAL_X;
+  };
+  // Risk multiplier vault: 1 + jumlah quest yang sedang selesai (maks 4x).
+  // 0 quest -> 1x, 1 -> 2x, 2 -> 3x, 3+ -> 4x (wizard = 4x).
+  S.vaultRisk = function () {
+    let done = 0;
+    if (S.missions && S.missions.quests) {
+      const qs = S.missions.quests;
+      for (const k in qs) if (qs[k] && qs[k].done) done++;
+    }
+    return 1 + Math.min(3, done);
+  };
+  // PIER 2 CRANE scoop: BANK pot x risk ke skor (FLAT, tanpa pengali game
+  // maupun wizard — seperti kickback +25.000 dan grand jackpot 750.000 —
+  // supaya angkanya eksak dan tidak berinteraksi dengan 19 tes).
+  // Hanya bila pot >= VAULT_MIN_BANK. Kembalikan true bila bank terjadi.
+  S.craneScoop = function () {
+    if (S.vaultPot < CFG.VAULT_MIN_BANK) return false;
+    const risk = S.vaultRisk();
+    const payout = S.vaultPot * risk;
+    S.totals.vaultBanked += payout;
+    S.vaultBanks += 1;
+    S.vaultBankedLast = payout;
+    S.vaultBankedT = 2.5;
+    S.score += payout;
+    S.oneBall += payout;
+    S.lastGain = payout;
+    S.lastWhy = 'VAULT BANKED';
+    S.vaultPot = 0;
+    return true;
+  };
   S.bumperHit = function (i) {
     const bp = TABLE.bumpers[i];
     S.add(CFG.PTS.bumper, 'BUMPER', bp.x, bp.y - 26);
     S.bumpCombo();
+    S.vaultAdd(CFG.PTS.bumper); // ronde 7 Tier 2: paralel ke vault pot
     // Quest ANCHOR: pukul ketiga bumper (A / B / ANCHOR).
     if (S.missions) S.missions.bumper(bp.label);
     // Saat multiball, tiap bumper menaikkan jackpot.
@@ -89,16 +133,19 @@ function newScore() {
     const sl = side === 'L' ? TABLE.slings[0] : TABLE.slings[1];
     S.add(CFG.PTS.sling, 'SLING', (sl.x1 + sl.x2) / 2, (sl.y1 + sl.y2) / 2 - 14);
     S.bumpCombo();
+    S.vaultAdd(CFG.PTS.sling); // ronde 7 Tier 2: paralel ke vault pot
   };
   // Spinner: +100 per putaran; tiap 10 putaran bonus +500.
   S.spinnerHit = function () {
     S.add(CFG.PTS.spinner, 'SPINNER', TABLE.spinner.x, TABLE.spinner.y - 30);
     S.bumpCombo();
+    S.vaultAdd(CFG.PTS.spinner); // ronde 7 Tier 2: paralel ke vault pot
     S.spinnerHits += 1;
     // Quest KRAKEN: putar spinner 10x.
     if (S.missions) S.missions.progress('kraken');
     if (S.spinnerHits % 10 === 0) {
       S.add(CFG.PTS.spinnerBonus, 'SPINNER BONUS!', TABLE.spinner.x, TABLE.spinner.y - 46);
+      S.vaultAdd(CFG.PTS.spinnerBonus);
       S.floaters.push({ x: 240, y: 470, txt: 'SPINNER BONUS +500', t: 1.6 });
     }
   };
@@ -129,11 +176,13 @@ function newScore() {
     const ln = TABLE.inlanes[i];
     S.add(CFG.PTS.inlane, 'INLANE', ln.x + ln.w / 2, ln.y - 12);
     S.bumpCombo();
+    S.vaultAdd(CFG.PTS.inlane); // ronde 7 Tier 2: paralel ke vault pot
     S.inlanesLit += 1;
     if (S.inlanesLit >= TABLE.inlanes.length) {
       resetInlanes();
       S.inlanesLit = 0;
       S.add(CFG.PTS.inlaneBonus, 'INLANES BONUS!', 240, 640);
+      S.vaultAdd(CFG.PTS.inlaneBonus);
       S.multUp();
       S.rechargeKickback();
     }
@@ -153,6 +202,7 @@ function newScore() {
       rp.x + rp.w / 2, rp.y + rp.h + 14);
     S.bumpCombo();
     S.totals.ramps += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
+    S.vaultAdd(CFG.PTS.ramp); // ronde 7 Tier 2: paralel ke vault pot
     // Skill shot: ramp kanan dalam jendela sesudah launch.
     if (which === 'right' && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
@@ -176,7 +226,9 @@ function newScore() {
       S.lastGain = CFG.PTS.grandJackpot;
       S.lastWhy = 'GRAND JACKPOT';
       S.tally.jackpot += CFG.PTS.grandJackpot;
-      S.floaters.push({ x: 240, y: 180, txt: 'GRAND JACKPOT +750,000!', t: 2.2 });
+      // Ronde 7 Tier 2: floater 'GRAND JACKPOT +750,000!' DIHAPUS — banner
+      // jackpot burst (jackpotBurstT, digambar drawHUD) sudah mengumumkan
+      // hal yang sama; floater + banner = duplikasi dua +750,000! (Neon §1).
     }
     // Quest BEACON: ramp LIGHTHOUSE 3x.
     if (which === 'left' && S.missions) S.missions.progress('beacon');
@@ -191,6 +243,7 @@ function newScore() {
     S.add(CFG.PTS.target, 'CONTAINER ' + t.n, t.x + t.w / 2, t.y - 12);
     S.bumpCombo();
     S.totals.containers += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
+    S.vaultAdd(CFG.PTS.target); // ronde 7 Tier 2: paralel ke vault pot
     // Quest CARGO: tiap kontainer yang jatuh = 1 progres (5 = selesai).
     if (S.missions) S.missions.progress('cargo');
     let down = 0;
@@ -205,6 +258,7 @@ function newScore() {
     S.add(CFG.PTS.lane, 'LANE ' + ln.label, ln.x + ln.w / 2, ln.y - 12);
     S.bumpCombo();
     S.totals.laneHits += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
+    S.vaultAdd(CFG.PTS.lane); // ronde 7 Tier 2: paralel ke vault pot
     // Skill lane (S, ujung kanan): kena dalam jendela skill = skill shot.
     if (ln.skill && !S.skillDone && S.launchT < CFG.SKILL_WINDOW_T) {
       S.skillDone = true;
@@ -216,6 +270,7 @@ function newScore() {
     if (lit >= TABLE.lanes.length) {
       resetLanes();
       S.add(CFG.PTS.laneBonus, 'NEON BONUS!', 240, 330);
+      S.vaultAdd(CFG.PTS.laneBonus); // ronde 7 Tier 2: paralel ke vault pot
       S.totals.laneCompletions += 1; // ronde 7: hitungan mentah untuk Final Bonus Breakdown
       S.multUp();
       // NEON lengkap menyalakan MULTIBALL (bila belum aktif).
@@ -301,6 +356,14 @@ function newScore() {
     resetInlanes();
     S.inlanesLit = 0;
     S.endMultiball();
+    // CARGO VAULT (ronde 7 Tier 2): drain sebelum bank = pot HANGUS,
+    // kecuali quest ANCHOR selesai (jangkar "menahan" kargo — pot carry
+    // ke bola berikutnya). Hanya untuk drain 'lost' (bola hilang, game
+    // lanjut); 'over' (game selesai) tidak relevan — pot yang belum
+    // di-bank memang bernilai 0 di Final Bonus Breakdown.
+    if (S.ballsLeft > 0 && !(S.missions && S.missions.quests && S.missions.quests.anchor && S.missions.quests.anchor.done)) {
+      S.vaultPot = 0;
+    }
     return S.ballsLeft <= 0 ? 'over' : 'lost';
   };
   // Final Bonus Breakdown (ronde 7): bonus akhir game ala pinball klasik —
@@ -319,7 +382,7 @@ function newScore() {
       { label: 'RAMPS', detail: T.ramps + ' × 1000', value: T.ramps * CFG.PTS.ramp },
       { label: 'KRAKEN PHASES', detail: phases + ' × 250,000', value: phases * CFG.PTS.krakenPhase },
       { label: 'MAX COMBO', detail: 'x' + S.bestCombo + ' × 1000', value: S.bestCombo * CFG.PTS.comboBonus },
-      { label: 'VAULT BANKED', detail: '—', value: T.vaultBanked },
+      { label: 'VAULT BANKED', detail: S.vaultBanks > 0 ? S.vaultBanks + ' bank' + (S.vaultBanks > 1 ? 's' : '') : '—', value: T.vaultBanked },
     ];
     let subtotal = 0;
     for (let i = 0; i < lines.length; i++) subtotal += lines[i].value;
@@ -342,6 +405,7 @@ function newScore() {
     if (S.jackpotBurstT > 0) S.jackpotBurstT -= dt;
     if (S.kickbackBurstT > 0) S.kickbackBurstT -= dt;
     if (S.wizardBurstT > 0) S.wizardBurstT -= dt;
+    if (S.vaultBankedT > 0) S.vaultBankedT -= dt; // ronde 7 Tier 2
     S.launchT += dt;
     if (S.missions) S.missions.tick(dt);
     for (let i = S.floaters.length - 1; i >= 0; i--) {

@@ -45,6 +45,9 @@ function newMissions(S) {
     q.done = true;
     S.add(CFG.PTS.quest, 'QUEST ' + def.name + '!', 240, 300);
     S.floaters.push({ x: 240, y: 330, txt: def.name + ' COMPLETE +5000', t: 1.8 });
+    // Ronde 7 Tier 2: quest selesai = stall PIER 1 menyala + pot vault
+    // bertambah flat (kontribusi stall ke kargo). Paralel, bukan skor.
+    S.vaultPot += CFG.VAULT_QUEST_BONUS;
     if (S.tally) S.tally.quest += CFG.PTS.quest;
     if (M.allDone()) M.startWizard();
     return true;

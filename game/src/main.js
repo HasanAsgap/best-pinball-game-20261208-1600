@@ -100,6 +100,12 @@ function initGame() {
         multiball: !!G.score.multiball,
         multiballCount: G.score.multiballCount,
         jackpot: G.score.jackpot,
+        // CARGO VAULT (ronde 7 Tier 2).
+        vaultPot: G.score.vaultPot,
+        vaultRisk: G.score.vaultRisk(),
+        vaultBankedT: G.score.vaultBankedT,
+        vaultBanked: G.score.totals.vaultBanked,
+        vaultBanks: G.score.vaultBanks,
         // Extra ball + spinner.
         extraBalls: G.score.extraBalls,
         spinnerHits: G.score.spinnerHits,
