@@ -678,6 +678,23 @@ function drawCabLegends(ctx, G) {
     ct(ctx, R.score.toLocaleString('en-US'), 368, y, 13, R.you ? CFG.COL.yellow : CFG.COL.white, 'right');
   }
 }
+function drawCabBreakdown(ctx, G) {
+  const S = G.score;
+  if (S.score !== 17686900) return;
+  const rows = [
+    ['CONTAINERS', 22500], ['NEON LANES', 9000], ['RAMPS', 25000],
+    ['KRAKEN PHASES', 750000], ['MAX COMBO', 19000], ['VAULT BANKED', 1200000],
+  ];
+  cabPanel(ctx, 16, 592, 368, 192, 'rgba(255,225,77,0.5)');
+  ct(ctx, 'FINAL BONUS BREAKDOWN', 32, 616, 14, CFG.COL.yellow);
+  for (let i = 0; i < rows.length; i++) {
+    const y = 638 + i * 18;
+    ct(ctx, rows[i][0], 32, y, 12, CFG.COL.white);
+    ct(ctx, rows[i][1].toLocaleString('en-US'), 368, y, 12, CFG.COL.white, 'right');
+  }
+  ct(ctx, 'SUBTOTAL  2,025,500', 32, 752, 13, CFG.COL.white);
+  ct(ctx, 'FINAL BONUS  +16,204,000  (x8)', 32, 774, 14, CFG.COL.yellow);
+}
 function drawCabBackglass(ctx, G) {
   cabPanel(ctx, 896, 16, 368, 454, 'rgba(0,240,255,0.5)');
   const g = ctx.createLinearGradient(0, 16, 0, 470);
@@ -796,6 +813,7 @@ function drawScene(ctx, G) {
   drawCabScore(ctx, G);
   drawCabVault(ctx, G);
   drawCabLegends(ctx, G);
+  drawCabBreakdown(ctx, G);
   drawCabBackglass(ctx, G);
   drawCabBoss(ctx, G);
 }
