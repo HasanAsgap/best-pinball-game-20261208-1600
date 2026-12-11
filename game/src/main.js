@@ -106,6 +106,9 @@ function initGame() {
         vaultBankedT: G.score.vaultBankedT,
         vaultBanked: G.score.totals.vaultBanked,
         vaultBanks: G.score.vaultBanks,
+        // HAWKER MULTIBALL (ronde 7 Tier 3).
+        hawkerCount: G.score.hawkerCount,
+        hawkerBurstT: G.score.hawkerBurstT,
         // Extra ball + spinner.
         extraBalls: G.score.extraBalls,
         spinnerHits: G.score.spinnerHits,

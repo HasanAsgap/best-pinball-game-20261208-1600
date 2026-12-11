@@ -23,6 +23,8 @@ function newScore() {
     jackpotBurstT: 0, // detik tersisa banner GRAND JACKPOT besar di tengah meja
     kickbackBurstT: 0, // detik tersisa banner KICKBACK SAVE! besar di tengah meja
     wizardBurstT: 0, // detik tersisa banner WIZARD MODE di tengah meja (ronde 7: ganti floater pill yang menabrak ramp)
+    hawkerCount: 0, // jumlah HAWKER MULTIBALL dalam game ini (ronde 7 Tier 3)
+    hawkerBurstT: 0, // detik tersisa banner HAWKER MULTIBALL! di tengah meja
     // Total game (ronde 7, Final Bonus Breakdown): hitungan mentah satu game
     // penuh — TIDAK mengubah nilai skor mid-game (hanya dibaca saat game over).
     totals: { containers: 0, laneHits: 0, laneCompletions: 0, ramps: 0, vaultBanked: 0 },
@@ -288,6 +290,15 @@ function newScore() {
     S.tally.multiball += CFG.PTS.multiballStart;
     S.floaters.push({ x: 240, y: 230, txt: CFG.MULTIBALL_BALLS + ' BALLS — LIGHTHOUSE PAYS JACKPOT', t: 1.8 });
   };
+  // HAWKER MULTIBALL (ronde 7 Tier 3): PIER 1 3/3 (BEACON+CARGO+STORM)
+  // memicu multiball 3-bola lewat jalur teruji yang sama
+  // (requestMultiball -> main.js startMultiball) — hanya judul mode +
+  // warna banner yang beda. Aditif: tidak mengubah base scoring.
+  S.startHawker = function () {
+    S.hawkerCount += 1;
+    S.hawkerBurstT = 2.5;
+    S.requestMultiball();
+  };
   // Dipanggil main.js saat bola kedua resmi masuk meja.
   S.beginMultiball = function () {
     S.multiball = true;
@@ -406,6 +417,7 @@ function newScore() {
     if (S.kickbackBurstT > 0) S.kickbackBurstT -= dt;
     if (S.wizardBurstT > 0) S.wizardBurstT -= dt;
     if (S.vaultBankedT > 0) S.vaultBankedT -= dt; // ronde 7 Tier 2
+    if (S.hawkerBurstT > 0) S.hawkerBurstT -= dt; // ronde 7 Tier 3
     S.launchT += dt;
     if (S.missions) S.missions.tick(dt);
     for (let i = S.floaters.length - 1; i >= 0; i--) {

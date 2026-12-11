@@ -1406,7 +1406,7 @@ function drawHUD(ctx, G) {
     ctx.fillText('HIT TENTACLES & SPINNER FOR +' + CFG.GRAND_JACKPOT.toLocaleString('en-US') + ' BOUNTY!', 24, 182);
     ctx.textAlign = 'left';
   }
-  // Banner tengah — SATU banner saja (prioritas: jackpot > vault > kickback > wizard),
+  // Banner tengah — SATU banner saja (prioritas: jackpot > hawker > vault > kickback > wizard),
   // selalu di slot y388-412 (di dalam dinding cyan, 10px di bawah teks NEON LANES).
   // Ronde 7 Tier 2: slot kedua y436 DIHAPUS — banner di y436 menutupi label
   // SATE/KOPI/SEAFOOD PIER 1 (terlihat di shot 02 Tier 1). Bila dua event
@@ -1414,6 +1414,7 @@ function drawHUD(ctx, G) {
   // di status row y116, kickback di floater +25,000, vault di HUD).
   let bannerKind = null;
   if (S.jackpotBurstT > 0) bannerKind = 'jackpot';
+  else if (S.hawkerBurstT > 0) bannerKind = 'hawker';
   else if (S.vaultBankedT > 0) bannerKind = 'vault';
   else if (S.kickbackBurstT > 0) bannerKind = 'kickback';
   else if (S.wizardBurstT > 0) bannerKind = 'wizard';
@@ -1433,6 +1434,22 @@ function drawHUD(ctx, G) {
     ctx.shadowColor = CFG.COL.yellow;
     ctx.shadowBlur = 12;
     ctx.fillText('★ KRAKEN GRAND JACKPOT +' + CFG.GRAND_JACKPOT.toLocaleString('en-US') + '! ★', CFG.W / 2, 406);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+  } else if (bannerKind === 'hawker') {
+    // Banner HAWKER MULTIBALL! (2.5 detik sesudah PIER 1 3/3 memicu
+    // multiball) — oranye pasar malam (tema stall SATE/KOPI/SEAFOOD).
+    ctx.fillStyle = 'rgba(255,159,28,0.30)';
+    ctx.fillRect(24, 388, CFG.W - 48, 24);
+    ctx.strokeStyle = CFG.COL.orange;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 388, CFG.W - 48, 24);
+    ctx.fillStyle = CFG.COL.orange;
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = CFG.COL.orange;
+    ctx.shadowBlur = 12;
+    ctx.fillText('★ HAWKER MULTIBALL! ★', CFG.W / 2, 406);
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
   } else if (bannerKind === 'vault') {
@@ -1542,10 +1559,15 @@ function drawMenu(ctx, G) {
   ctx.fillText('Bumper +100  •  Ramp +1000  •  Container +500  •  Spinner +100', 240, 412);
   ctx.fillText('Multiplier x2 → x4 → x6 → x8  •  Ball-save 12 seconds', 240, 434);
   ctx.fillStyle = CFG.COL.green;
-  ctx.fillText('NEON lanes complete → MULTIBALL (3 balls, LIGHTHOUSE pays jackpot)', 240, 456);
+  // Ronde 7 Tier 3: DIPENDEKKAN — teks lama (70 karakter) meluber keluar
+  // dinding kiri/kanan (terpotong di tepi). Detail jackpot ada di baris
+  // wizard (y544); detail quest ada di HUD/ladder saat bermain.
+  ctx.fillText('NEON lanes complete → MULTIBALL (3 balls)', 240, 456);
   ctx.fillStyle = CFG.COL.yellow;
-  ctx.fillText('QUESTS: BEACON (LIGHTHOUSE x3) • CARGO (5 containers) • STORM (NEON x2)', 240, 478);
-  ctx.fillText('KRAKEN (spinner x10) • ANCHOR (all 3 bumpers) — all 5 → wizard', 240, 500);
+  // Ronde 7 Tier 3: DIPENDEKKAN — teks lama (72 karakter) meluber keluar
+  // dinding. Nama quest + target cukup; detail ada di deskripsi quest.
+  ctx.fillText('QUESTS: BEACON x3 • CARGO x5 • STORM x2', 240, 478);
+  ctx.fillText('KRAKEN x10 • ANCHOR x3 — all 5 → wizard', 240, 500);
   ctx.fillStyle = CFG.COL.orange;
   ctx.fillText('HARBOR LIGHT wizard 30s: ALL SCORES x2 + EXTRA BALL', 240, 522);
   ctx.fillStyle = CFG.COL.yellow;
@@ -1568,6 +1590,9 @@ function drawMenu(ctx, G) {
   ctx.fillText('CARGO VAULT: hits feed the vault — PIER 2 CRANE banks it', 240, 720);
   ctx.fillStyle = CFG.COL.cyan;
   ctx.fillText('Risk x1→x4 with quests done. Drain loses it (ANCHOR saves it).', 240, 742);
+  // Ronde 7 Tier 3: HAWKER MULTIBALL — PIER 1 3/3 memicu multiball 3 bola.
+  ctx.fillStyle = CFG.COL.orange;
+  ctx.fillText('PIER 1 3/3 (SATE • KOPI • SEAFOOD) → HAWKER MULTIBALL', 240, 764);
   ctx.textAlign = 'left';
 }
 

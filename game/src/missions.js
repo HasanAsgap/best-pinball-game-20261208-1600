@@ -26,6 +26,7 @@ function newMissions(S) {
     wizard: false,
     wizardT: 0,
     wizardCount: 0,
+    hawkerDone: false, // HAWKER MULTIBALL sudah dipicu di siklus quest ini (ronde 7 Tier 3)
     bumpersHit: {},  // label bumper -> true (untuk quest ANCHOR)
   };
   for (let i = 0; i < QUEST_DEFS.length; i++) {
@@ -49,6 +50,14 @@ function newMissions(S) {
     // bertambah flat (kontribusi stall ke kargo). Paralel, bukan skor.
     S.vaultPot += CFG.VAULT_QUEST_BONUS;
     if (S.tally) S.tally.quest += CFG.PTS.quest;
+    // Ronde 7 Tier 3: HAWKER MULTIBALL — PIER 1 3/3 (BEACON+CARGO+STORM
+    // selesai) memicu multiball 3-bola lewat spawner teruji yang sama
+    // (S.startHawker -> requestMultiball). Sekali per siklus quest;
+    // bila multiball sudah aktif, requestMultiball menolak sendiri.
+    if (!M.hawkerDone && M.quests.beacon.done && M.quests.cargo.done && M.quests.storm.done) {
+      M.hawkerDone = true;
+      if (S.startHawker) S.startHawker();
+    }
     if (M.allDone()) M.startWizard();
     return true;
   };
@@ -91,6 +100,7 @@ function newMissions(S) {
         M.wizard = false;
         M.wizardT = 0;
         // Wizard berakhir -> quest baru bisa diraih lagi dari nol.
+        M.hawkerDone = false; // ronde 7 Tier 3: HAWKER bisa dipicu lagi siklus berikut
         for (let i = 0; i < QUEST_DEFS.length; i++) {
           M.quests[QUEST_DEFS[i].id] = { count: 0, done: false };
         }
@@ -110,6 +120,7 @@ function newMissions(S) {
     M.wizard = false;
     M.wizardT = 0;
     M.wizardCount = 0;
+    M.hawkerDone = false;
     M.bumpersHit = {};
   };
 
