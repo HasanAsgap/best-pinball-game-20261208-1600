@@ -1380,13 +1380,18 @@ function drawBall(ctx, G) {
   // Semua bola di meja (1 normal, 2 saat multiball).
   for (let i = 0; i < G.balls.length; i++) {
     const b = G.balls[i];
-    glowCircle(ctx, b.x, b.y, b.r, gold ? CFG.COL.yellow : (i === 0 ? CFG.COL.white : CFG.COL.magenta), 0.5);
+    glowCircle(ctx, b.x, b.y, b.r, gold ? CFG.COL.yellow : (i === 0 ? CFG.COL.white : CFG.COL.magenta), 0.25);
+    // Bola logam: gradasi radial krom (terang kiri-atas -> gelap kanan-bawah) agar terbaca berbobot (K3, Tier 8).
+    const mg = ctx.createRadialGradient(b.x - b.r * 0.4, b.y - b.r * 0.45, b.r * 0.1, b.x, b.y, b.r);
+    if (gold) { mg.addColorStop(0, '#fffbe0'); mg.addColorStop(0.45, '#ffe14d'); mg.addColorStop(1, '#8a6d00'); }
+    else if (i === 0) { mg.addColorStop(0, '#ffffff'); mg.addColorStop(0.45, '#c8d8e8'); mg.addColorStop(1, '#2a3a4a'); }
+    else { mg.addColorStop(0, '#ffe0f2'); mg.addColorStop(0.45, '#ff2d95'); mg.addColorStop(1, '#5c0a33'); }
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fillStyle = gold ? CFG.COL.yellow : CFG.COL.ball;
+    ctx.fillStyle = mg;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = gold ? CFG.COL.orange : (i === 0 ? CFG.COL.cyan : CFG.COL.magenta);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
     ctx.stroke();
     drawBallChrome(ctx, b, gold);
   }

@@ -704,9 +704,27 @@ function drawCabBackglass(ctx, G) {
   ctx.fillStyle = g;
   rr(ctx, 904, 24, 352, 438, 8);
   ctx.fill();
+  // Bintang di langit (K4, Tier 8: isi latar kosong) — posisi tetap (deterministik).
+  for (let i = 0; i < 28; i++) {
+    const sx = 912 + ((i * 97) % 336);
+    const sy = 32 + ((i * 53) % 150);
+    const sr = (i % 3 === 0) ? 2 : 1;
+    ctx.fillStyle = (i % 4 === 0) ? 'rgba(0,240,255,0.9)' : 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = '#fff8d0';
   ctx.beginPath();
   ctx.arc(1160, 90, 22, 0, Math.PI * 2);
+  ctx.fill();
+  // Sorot lampu mercusuar menyapu ke kiri (K4, Tier 8).
+  ctx.fillStyle = 'rgba(255,225,77,0.10)';
+  ctx.beginPath();
+  ctx.moveTo(1088, 172);
+  ctx.lineTo(912, 140);
+  ctx.lineTo(912, 210);
+  ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#e8e4d8';
   ctx.beginPath();
@@ -725,7 +743,7 @@ function drawCabBackglass(ctx, G) {
   ctx.fill();
   ctx.strokeStyle = 'rgba(0,240,255,0.6)';
   ctx.lineWidth = 2;
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < 5; k++) {
     ctx.beginPath();
     for (let x = 904; x <= 1256; x += 8) {
       const y = 436 + k * 8 + Math.sin((x + k * 40) / 28) * 4;

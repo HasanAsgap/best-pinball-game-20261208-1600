@@ -28,25 +28,25 @@ function drawBallTrail(ctx, G, gold) {
   }
   ctx.globalAlpha = 1;
 }
-// Bayangan kontak di bawah tiap bola — bobot (K3).
+// Bayangan kontak di bawah tiap bola — bobot (K3, Tier 8: lebih gelap + tegas agar bola menapak).
 function drawBallShadow(ctx, G) {
   for (let i = 0; i < G.balls.length; i++) {
     const b = G.balls[i];
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
     ctx.beginPath();
-    ctx.ellipse(b.x + 3, b.y + b.r + 4, b.r * 0.95, b.r * 0.45, 0, 0, Math.PI * 2);
+    ctx.ellipse(b.x + 2, b.y + b.r + 3, b.r * 1.05, b.r * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }
-// Kilau krom (specular) di atas bola.
+// Kilau krom (specular) di atas bola (Tier 8: lebih kecil, tajam, putih murni).
 function drawBallChrome(ctx, b, gold) {
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillStyle = 'rgba(255,255,255,1)';
   ctx.beginPath();
-  ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.4, b.r * 0.32, 0, Math.PI * 2);
+  ctx.arc(b.x - b.r * 0.38, b.y - b.r * 0.42, b.r * 0.22, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.beginPath();
-  ctx.arc(b.x + b.r * 0.3, b.y + b.r * 0.35, b.r * 0.16, 0, Math.PI * 2);
+  ctx.arc(b.x + b.r * 0.32, b.y + b.r * 0.38, b.r * 0.14, 0, Math.PI * 2);
   ctx.fill();
 }
 // Teks skor melayang (dipindah dari drawHUD; digeser 28px ke atas).
